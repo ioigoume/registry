@@ -202,54 +202,56 @@ trait TypeMapperTrait
 
     $oid = (int)$row['id'];
 
-    if(!isset($this->cache['org_identities']['co_people'])) {
+    if(empty($this->cache['org_identities']['co_people'])) {
       $this->cache['org_identities']['co_people'] = [];
-    }
 
-    // Guard 1: If we already have this org identity mapped, return immediately
-    if (isset($this->cache['org_identities']['co_people'][$oid])) {
-      return $this->cache['org_identities']['co_people'][$oid];
-    }
+      // Build cache on first use
+      $this->io->info('Populating org identity map...');
 
-    // Build cache on first use
-    $this->io->info('Populating org identity map...');
+      $tableName = 'cm_co_org_identity_links';
+      $changelogFK = 'co_org_identity_link_id';
+      $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
 
-    $tableName = 'cm_co_org_identity_links';
-    $changelogFK = 'co_org_identity_link_id';
-    $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
+      // Only fetch current rows (historical/deleted rows are filtered out)
+      $mapsql = RawSqlQueries::buildSelectAll(
+        qualifiedTableName: $qualifiedTableName,
+        onlyCurrent: true,
+        changelogFK: $changelogFK
+      );
 
-    // Only fetch current rows (historical/deleted rows are filtered out)
-    $mapsql = RawSqlQueries::buildSelectAll(
-      qualifiedTableName: $qualifiedTableName,
-      onlyCurrent: true,
-      changelogFK: $changelogFK
-    );
+      $stmt = $this->inconn->executeQuery($mapsql);
 
-    $stmt = $this->inconn->executeQuery($mapsql);
+      while ($r = $stmt->fetchAssociative()) {
+        if (!empty($r['org_identity_id'])) {
+          $rOid = (int)$r['org_identity_id'];
+          $rOrevision = (int)$r['revision'];
+          $cop = isset($r['co_person_id']) ? (int)$r['co_person_id'] : null;
 
-    while ($r = $stmt->fetchAssociative()) {
-      if (!empty($r['org_identity_id'])) {
-        $rOid = (int)$r['org_identity_id'];
-        $cop = isset($r['co_person_id']) ? (int)$r['co_person_id'] : null;
+          if ($cop === null) {
+            $this->io->warning('Org Identity ' . $rOid . ' has no mapped CO Person ID, skipping');
+            continue;
+          }
 
-        if ($cop === null) {
-          // Defensive: skip rows without a co_person_id
-          $this->io->warning('Org Identity ' . $rOid . ' has no mapped CO Person ID, skipping');
-          continue;
+          if (isset($this->cache['org_identities']['co_people'][$rOid][$rOrevision])) {
+            // If for some reason we already have a record, it's probably due to
+            // improper unpooling from a legacy deployment. We'll accept only the
+            // first record and throw warnings on the others.
+            $this->io->verbose('Found duplicate current CO Person mapping for Org Identity ' . $rOid . ', skipping');
+            continue;
+          }
+
+          $this->cache['org_identities']['co_people'][$rOid][$rOrevision] = $cop;
         }
-
-        if (isset($this->cache['org_identities']['co_people'][$rOid])) {
-          // Unexpected duplicate "current" mapping, keep the first and warn
-          $this->io->warning('Found duplicate current CO Person mapping for Org Identity ' . $rOid . ', skipping');
-          continue;
-        }
-
-        $this->cache['org_identities']['co_people'][$rOid] = $cop;
       }
     }
 
-    // Return the now-cached mapping (or null if not present)
-    return $this->cache['org_identities']['co_people'][$oid] ?? null;
+    if (!empty($this->cache['org_identities']['co_people'][$oid])) {
+      // Return the record with the highest revision number
+      $rev = max(array_keys($this->cache['org_identities']['co_people'][ $oid ]));
+      return $this->cache['org_identities']['co_people'][$oid][$rev];
+    }
+
+    return null;
   }
 
   /**

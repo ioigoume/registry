@@ -48,7 +48,7 @@ use Transmogrify\Lib\Traits\HookRunnersTrait;
 use Transmogrify\Lib\Traits\ManageDefaultsTrait;
 use Transmogrify\Lib\Traits\RowTransformationTrait;
 use Transmogrify\Lib\Traits\TypeMapperTrait;
-use Transmogrify\Lib\Util\CommanLinePrinter;
+use Transmogrify\Lib\Util\CommandLinePrinter;
 use Transmogrify\Lib\Util\DbInfoPrinter;
 use Transmogrify\Lib\Util\RawSqlQueries;
 
@@ -282,7 +282,7 @@ class TransmogrifyCommand extends BaseCommand {
       };
       $stmt = $this->inconn->executeQuery($insql);
 
-      $progress = new CommanLinePrinter($io, 'green', 50, true);
+      $progress = new CommandLinePrinter($io, 'green', 50, true);
       $progress->start($count);
       $tally = 0;
       $warns = 0;
@@ -357,7 +357,7 @@ class TransmogrifyCommand extends BaseCommand {
       $io->error(sprintf('Errors: %d', $err));
 
       // Step 11: Execute any post-processing hooks for the table
-      if ($modeltableEmpty && !$notSelected) {
+      if ($modeltableEmpty && $notSelected) {
         $this->runPostTableHook($t);
       }
 
