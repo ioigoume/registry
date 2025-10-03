@@ -1,0 +1,323 @@
+{
+    "__COMMENT__": "Template for adding new table configurations to the Transmogrify mapping. Keys starting with double underscores (__) are ignored by processors and exist only for documentation.",
+    "__EXAMPLE_TABLE_TEMPLATE__": {
+        "__INSTRUCTIONS__": "Copy this object, rename the key to your logical table name (eg, 'my_items'), and adjust values. Do NOT leave this example enabled in production.",
+        "source": "cm_my_items",
+        "displayField": "name",
+        "addChangelog": true,
+        "booleans": ["is_active", "is_primary"],
+        "cache": [
+            "co_id",
+            ["co_id", "status"],
+            ["co_id", "name", "value"]
+        ],
+        "sqlSelect": "myItemsSqlSelect",
+        "preTable": "beforeInsertMyItems",
+        "postTable": "afterInsertMyItems",
+        "preRow": "beforeInsertMyItemRow",
+        "postRow": "afterInsertMyItemRow",
+        "fieldMap": {
+            "id": null,
+            "co_id": "co_id",
+            "name": "name",
+            "description": "details",
+            "status": "status",
+            "value": "amount",
+            "created": "&mapNow",
+            "modified": "&mapNow",
+            "type_id": "&mapExtendedType",
+            "owner_identifier": "&mapIdentifierToPersonId",
+            "valid_from": "valid_from",
+            "valid_through": "valid_through"
+        },
+        "__NOTES__": "Common keys: source (DB table), displayField (for printing), addChangelog (add created/modified history), booleans (type coercion), cache (key(s) to cache rows by), sqlSelect (custom SELECT provider function), pre/postTable and pre/postRow (hook function names), fieldMap (left=new table column, right=source column name or &function). Use &mapNow to inject current timestamp, &mapExtendedType to resolve cm_co_extended_types, and mapping helpers found in Transmogrify traits. Note: There is no generic config-driven enforcement for required/defaults/unique; enforce uniqueness via database constraints."
+    },
+    "cos": {
+        "source": "cm_cos",
+        "displayField": "name",
+        "addChangelog": true,
+        "cache": ["status"]
+    },
+    "types": {
+        "source": "cm_co_extended_types",
+        "displayField": "display_name",
+        "postTable": "insertPronounTypes",
+        "fieldMap": {
+            "attribute": "&mapExtendedType",
+            "name": "value",
+            "created": "&mapNow",
+            "modified": "&mapNow"
+        },
+        "cache": [["co_id", "attribute", "value"]]
+    },
+    "co_settings": {
+        "source": "cm_co_settings",
+        "displayField": "co_id",
+        "addChangelog": true,
+        "booleans": [],
+        "postTable": "insertDefaultSettings",
+        "cache": ["co_id"],
+        "fieldMap": {
+            "global_search_limit": "search_global_limit",
+            "required_fields_addr": "required_fields_address",
+            "permitted_fields_telephone_number": "&populateCoSettingsPhone",
+            "enable_nsf_demo": null,
+            "disable_expiration": null,
+            "disable_ois_sync": null,
+            "group_validity_sync_window": null,
+            "garbage_collection_interval": null,
+            "enable_normalization": null,
+            "enable_empty_cou": null,
+            "invitation_validity": null,
+            "t_and_c_login_mode": null,
+            "sponsor_eligibility": null,
+            "sponsor_co_group_id": null,
+            "theme_stacking": null,
+            "default_co_pipeline_id": null,
+            "elect_strategy_primary_name": null,
+            "co_dashboard_id": null,
+            "co_theme_id": null,
+            "person_picker_email_type": null,
+            "person_picker_identifier_type": null,
+            "person_picker_display_types": null,
+            "group_create_admin_only": null
+        }
+    },
+    "authentication_events": {
+        "source": "cm_authentication_events",
+        "displayField": "authenticated_identifier"
+    },
+    "api_users": {
+        "source": "cm_api_users",
+        "displayField": "username",
+        "booleans": ["privileged"],
+        "fieldMap": {
+            "password": "api_key"
+        }
+    },
+    "cous": {
+        "source": "cm_cous",
+        "displayField": "name",
+        "sqlSelect": "couSqlSelect"
+    },
+    "people": {
+        "source": "cm_co_people",
+        "displayField": "id",
+        "cache": ["co_id"],
+        "fieldMap": {
+            "co_person_id": "person_id"
+        }
+    },
+    "person_roles": {
+        "source": "cm_co_person_roles",
+        "sqlSelect": "roleSqlSelect",
+        "displayField": "id",
+        "cache": ["status"],
+        "fieldMap": {
+            "co_person_id": "person_id",
+            "co_person_role_id": "person_role_id",
+            "affiliation_type_id": "&mapAffiliationType",
+            "affiliation": null,
+            "manager_co_person_id": "manager_person_id",
+            "sponsor_co_person_id": "sponsor_person_id",
+            "o": "organization",
+            "ou": "department",
+            "source_org_identity_id": null
+        }
+    },
+    "external_identities": {
+        "source": "cm_org_identities",
+        "displayField": "id",
+        "fieldMap": {
+            "co_id": null,
+            "person_id": "&mapOrgIdentitycoPersonId",
+            "org_identity_id": "external_identity_id",
+            "title": null,
+            "o": null,
+            "ou": null,
+            "affiliation": null,
+            "manager_identifier": null,
+            "sponsor_identifier": null,
+            "valid_from": null,
+            "valid_through": null
+        },
+        "postRow": "mapExternalIdentityToExternalIdentityRole",
+        "cache": ["person_id"]
+    },
+    "groups": {
+        "source": "cm_co_groups",
+        "displayField": "name",
+        "cache": ["co_id", "owners_group_id"],
+        "booleans": ["nesting_mode_all", "open"],
+        "fieldMap": {
+            "auto": null,
+            "co_group_id": "group_id",
+            "group_type": "?S"
+        },
+        "postTable": "createOwnersGroups"
+    },
+    "group_nestings": {
+        "source": "cm_co_group_nestings",
+        "displayField": "id",
+        "booleans": ["negate"],
+        "fieldMap": {
+            "co_group_id": "group_id",
+            "target_co_group_id": "target_group_id",
+            "co_group_nesting_id": "group_nesting_id"
+        }
+    },
+    "group_members": {
+        "source": "cm_co_group_members",
+        "displayField": "id",
+        "booleans": ["member", "owner"],
+        "fieldMap": {
+            "co_group_id": "group_id",
+            "co_person_id": "person_id",
+            "member": null,
+            "owner": null,
+            "co_group_nesting_id": "group_nesting_id",
+            "co_group_member_id": "group_member_id",
+            "source_org_identity_id": null
+        },
+        "preRow": "reconcileGroupMembershipOwnership"
+    },
+    "names": {
+        "source": "cm_names",
+        "displayField": "id",
+        "booleans": ["primary_name"],
+        "fieldMap": {
+            "co_person_id": "person_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapNameType",
+            "type": null
+        }
+    },
+    "ad_hoc_attributes": {
+        "source": "cm_ad_hoc_attributes",
+        "displayField": "id",
+        "fieldMap": {
+            "co_person_role_id": "person_role_id",
+            "org_identity_id": "external_identity_id",
+            "co_department_id": null,
+            "organization_id": null
+        },
+        "postTable": "migrateExtendedAttributesToAdHocAttributes"
+    },
+    "addresses": {
+        "source": "cm_addresses",
+        "displayField": "id",
+        "fieldMap": {
+            "co_person_role_id": "person_role_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapAddressType",
+            "type": null,
+            "co_department_id": null,
+            "organization_id": null
+        }
+    },
+    "email_addresses": {
+        "source": "cm_email_addresses",
+        "displayField": "id",
+        "booleans": ["verified"],
+        "fieldMap": {
+            "co_person_id": "person_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapEmailType",
+            "type": null,
+            "co_department_id": null,
+            "organization_id": null
+        }
+    },
+    "identifiers": {
+        "source": "cm_identifiers",
+        "displayField": "id",
+        "booleans": ["login"],
+        "fieldMap": {
+            "co_group_id": "group_id",
+            "co_person_id": "person_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapIdentifierType",
+            "type": null,
+            "co_department_id": null,
+            "co_provisioning_target_id": null,
+            "organization_id": null
+        },
+        "preRow": "mapLoginIdentifiers"
+    },
+    "telephone_numbers": {
+        "source": "cm_telephone_numbers",
+        "displayField": "id",
+        "fieldMap": {
+            "co_person_role_id": "person_role_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapTelephoneType",
+            "type": null,
+            "co_department_id": null,
+            "organization_id": null
+        }
+    },
+    "urls": {
+        "source": "cm_urls",
+        "displayField": "id",
+        "fieldMap": {
+            "co_person_id": "person_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapUrlType",
+            "type": null,
+            "co_department_id": null,
+            "organization_id": null
+        }
+    },
+    "history_records": {
+        "source": "cm_history_records",
+        "displayField": "id",
+        "fieldMap": {
+            "actor_co_person_id": "actor_person_id",
+            "co_person_id": "person_id",
+            "co_person_role_id": "person_role_id",
+            "co_group_id": "group_id",
+            "org_identity_id": "external_identity_id",
+            "co_email_list_id": null,
+            "co_service_id": null
+        }
+    },
+    "jobs": {
+        "source": "cm_co_jobs",
+        "displayField": "id",
+        "fieldMap": {
+            "job_type": "plugin",
+            "job_mode": null,
+            "queue_time": "register_time",
+            "complete_time": "finish_time",
+            "job_type_fk": null,
+            "job_params": "parameters",
+            "requeued_from_co_job_id": "requeued_from_job_id",
+            "max_retry": null,
+            "max_retry_count": null
+        },
+        "preRow": "validateJobIsTransmogrifiable"
+    },
+    "job_history_records": {
+        "source": "cm_co_job_history_records",
+        "displayField": "id",
+        "fieldMap": {
+            "co_job_id": "job_id",
+            "co_person_id": "person_id",
+            "org_identity_id": "external_identity_id"
+        }
+    },
+    "servers": {
+        "source": "cm_servers",
+        "displayField": "description",
+        "addChangelog": false,
+        "cache": ["status"],
+        "sqlSelect": null,
+        "preTable": null,
+        "postTable": null,
+        "preRow": null,
+        "postRow": null,
+        "fieldMap": {
+            "plugin": "&mapServerTypeToPlugin"
+        }
+    }
+}

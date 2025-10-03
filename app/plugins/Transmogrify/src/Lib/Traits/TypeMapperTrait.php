@@ -1,0 +1,324 @@
+<?php
+/**
+ * COmanage Registry Transmogrify Command / Type Mapper Trait
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry
+ * @since         COmanage Registry v5.2.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types = 1);
+
+namespace Transmogrify\Lib\Traits;
+
+use App\Lib\Enum\StatusEnum;
+use Transmogrify\Lib\Util\RawSqlQueries;
+use Cake\Utility\Inflector;
+use Transmogrify\Lib\Traits\CacheTrait;
+
+/**
+ * Encapsulates all type mapping logic and helpers (map_type + specific wrappers).
+ *
+ * @since  COmanage Registry v5.0.0
+ */
+trait TypeMapperTrait
+{
+  use CacheTrait;
+
+  /**
+   * Map server type codes to plugin paths
+   *
+   * HT = HTTP Server
+   * KA = Kafka Server
+   * KC = KDC Server
+   * LD = LDAP Server
+   * MT = Match Server
+   * O2 = OAuth2 Server
+   * SQ = SQL Server
+   *
+   * @var array<string,string>
+   */
+
+  public const SERVER_TYPE_MAP = [
+    'HT' => 'CoreServer.HttpServers',
+    'KA' => 'CoreServer.KafkaServerS',
+    'KC' => 'CoreServer.KdcServerS',
+    'LD' => 'CoreServer.LdapServerS',
+    'MT' => 'CoreServer.MatchServerS',
+    'O2' => 'CoreServer.Oauth2ServerS',
+    'SQ' => 'CoreServer.SqlServerS',
+  ];
+
+  /**
+   * Map address type to corresponding type ID
+   *
+   * @param array $row Row data containing address type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapAddressType(array $row): int
+  {
+    return $this->mapType($row, 'Addresses.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map affiliation type to corresponding type ID
+   *
+   * @param array $row Row data containing affiliation
+   * @param int|null $coId CO Id or null if not known
+   * @return int|null       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapAffiliationType(array $row, ?int $coId = null): ?int
+  {
+    return $this->mapType(
+      $row,
+      'PersonRoles.affiliation_type',
+        $coId ?? $this->findCoId($row),
+      'affiliation'
+    );
+  }
+
+  /**
+   * Map email type to corresponding type ID
+   *
+   * @param array $row Row data containing email type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapEmailType(array $row): int
+  {
+    return $this->mapType($row, 'EmailAddresses.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map an Extended Type attribute name for model name changes.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array  $row Row of table data
+   * @return string      Updated attribute name
+   */
+
+  protected function mapExtendedType(array $row): string
+  {
+    switch($row['attribute']) {
+      case 'CoDepartment.type':
+        return 'Departments.type';
+      case 'CoPersonRole.affiliation':
+        return 'PersonRoles.affiliation_type';
+    }
+
+    // For everything else, we need to pluralize the model name
+    $bits = explode('.', $row['attribute'], 2);
+
+    return Inflector::pluralize($bits[0]) . "." . $bits[1];
+  }
+
+  /**
+   * Map identifier type to corresponding type ID
+   *
+   * @param array $row Row data containing identifier type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapIdentifierType(array $row): int
+  {
+    return $this->mapType($row, 'Identifiers.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map name type to corresponding type ID
+   *
+   * @param array $row Row data containing name type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapNameType(array $row): int
+  {
+    return $this->mapType($row, 'Names.type', $this->findCoId($row));
+  }
+
+  /**
+   * Return a timestamp equivalent to now.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array $row Row of table data (ignored)
+   * @return string     Timestamp
+   */
+
+  protected function mapNow(array $row) {
+    if(empty($this->cache['now'])) {
+      $created = new \Datetime('now');
+      $this->cache['now'] = $created->format('Y-m-d H:i:s');
+    }
+
+    return $this->cache['now'];
+  }
+
+  /**
+   * Map an Org Identity ID to a CO Person ID
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array $row Row of Org Identity table data
+   * @return int|null        CO Person ID
+   */
+  protected function mapOrgIdentitycoPersonId(array $row): ?int
+  {
+    // PE eliminates OrgIdentityLink, so we need to map each Org Identity to
+    // a Person ID. Historically, an Org Identity could have been relinked and
+    // had multiple historical mappings. We now fetch only the current row,
+    // so we no longer need to track or select by revision.
+
+    // Before Transmogrification, we require that Org Identities are unpooled.
+    // (This is probably how most deployments are set up, but there may be some
+    // legacy deployments out there.) This ensures whatever CO Person the Org
+    // Identity currently maps to through CoOrgIdentityLink is in the same CO.
+
+    // There may be multiple mappings if the Org Identity was relinked. Basically
+    // we're going to lose the multiple mappings, since we can only return one
+    // value here. (Ideally, we would inject multiple OrgIdentities into the new
+    // table, but this ends up being rather tricky, since we have to figure out
+    // what row id to assign, and for the moment we don't have a mechanism to
+    // do that.) Historical information remains available in history_records,
+    // and if the deployer keeps an archive of the old database.
+
+    $oid = (int)$row['id'];
+
+    if(!isset($this->cache['org_identities']['co_people'])) {
+      $this->cache['org_identities']['co_people'] = [];
+    }
+
+    // Guard 1: If we already have this org identity mapped, return immediately
+    if (isset($this->cache['org_identities']['co_people'][$oid])) {
+      return $this->cache['org_identities']['co_people'][$oid];
+    }
+
+    // Build cache on first use
+    $this->io->info('Populating org identity map...');
+
+    $tableName = 'cm_co_org_identity_links';
+    $changelogFK = 'co_org_identity_link_id';
+    $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
+
+    // Only fetch current rows (historical/deleted rows are filtered out)
+    $mapsql = RawSqlQueries::buildSelectAll(
+      qualifiedTableName: $qualifiedTableName,
+      onlyCurrent: true,
+      changelogFK: $changelogFK
+    );
+
+    $stmt = $this->inconn->executeQuery($mapsql);
+
+    while ($r = $stmt->fetchAssociative()) {
+      if (!empty($r['org_identity_id'])) {
+        $rOid = (int)$r['org_identity_id'];
+        $cop = isset($r['co_person_id']) ? (int)$r['co_person_id'] : null;
+
+        if ($cop === null) {
+          // Defensive: skip rows without a co_person_id
+          $this->io->warning('Org Identity ' . $rOid . ' has no mapped CO Person ID, skipping');
+          continue;
+        }
+
+        if (isset($this->cache['org_identities']['co_people'][$rOid])) {
+          // Unexpected duplicate "current" mapping, keep the first and warn
+          $this->io->warning('Found duplicate current CO Person mapping for Org Identity ' . $rOid . ', skipping');
+          continue;
+        }
+
+        $this->cache['org_identities']['co_people'][$rOid] = $cop;
+      }
+    }
+
+    // Return the now-cached mapping (or null if not present)
+    return $this->cache['org_identities']['co_people'][$oid] ?? null;
+  }
+
+  /**
+   * Map server type code to corresponding plugin path
+   *
+   * @param array $row Row data containing server type
+   * @return string|null Mapped plugin path or null if not found
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapServerTypeToPlugin(array $row): ?string
+  {
+    return (string)self::SERVER_TYPE_MAP[$row['server_type']] ?? null;
+  }
+
+  /**
+   * Map telephone type to corresponding type ID
+   *
+   * @param array $row Row data containing telephone type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapTelephoneType(array $row): int
+  {
+    return $this->mapType($row, 'TelephoneNumbers.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map a type value to its corresponding ID
+   *
+   * @param array $row Row data containing the type value
+   * @param string $type Type attribute name
+   * @param int $coId CO ID
+   * @param string $attr Attribute name in row data
+   * @return int|null    Mapped type ID
+   * @throws \InvalidArgumentException When type not found
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapType(array $row, string $type, int $coId, string $attr = 'type'): ?int
+  {
+    // If we delete a CO, we permanently delete the extended attributes. As a result, the type
+    // is no longer available because there is no changelog. Types are used by Person Roles and
+    // External Identity Roles.
+    if(!$coId) {
+      throw new \InvalidArgumentException("CO ID not provided for $type " . ($row['id'] ?? ''));
+    }
+    $value = $row[$attr] ?? null;
+    $key = $coId . "+" . $type . "+" . $value . "+";
+    if(empty($this->cache['types']['co_id+attribute+value+'][$key])) {
+      if (
+        !isset($this->cache['cos'][$coId])
+        || ($this->cache['cos'][$coId]['status'] && $this->cache['cos'][$coId]['status'] == 'TR')
+      ) {
+        // This CO has been deleted, so we can't map the type. We will return null
+        return null;
+      }
+      throw new \InvalidArgumentException("Type not found for " . $key);
+    }
+    return (int)$this->cache['types']['co_id+attribute+value+'][$key];
+  }
+
+  /**
+   * Map URL type to corresponding type ID
+   *
+   * @param array $row Row data containing URL type
+   * @return int       Mapped type ID
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function mapUrlType(array $row): int
+  {
+    return $this->mapType($row, 'Urls.type', $this->findCoId($row));
+  }
+}

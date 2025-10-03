@@ -1,0 +1,141 @@
+<?php
+/**
+ * COmanage Registry Transmogrify Command/ Manage Defaults Trait
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry
+ * @since         COmanage Registry v5.2.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types = 1);
+
+namespace Transmogrify\Lib\Traits;
+
+use App\Lib\Enum\PermittedTelephoneNumberFieldsEnum;
+use App\Lib\Util\PaginatedSqlIterator;
+use Cake\ORM\TableRegistry;
+
+trait ManageDefaultsTrait
+{
+  /**
+   * Create an Owners Group for an existing Group.
+   *
+   * @since  COmanage Registry v5.0.0
+   */
+
+  protected function createOwnersGroups(): void
+  {
+    // Pull all Groups and create Owners Group for them. Deployments generally
+    // don't have so many Groups that we need PaginatedSqlIterator, but we'll
+    // use it here anyway just in case.
+
+    // By doing this once for the table we avoid having to sort through
+    // changelog metadata to figure out which rows to actually create owners
+    // groups for.
+
+    $Groups = TableRegistry::getTableLocator()->get('Groups');
+
+    $iterator = new PaginatedSqlIterator($Groups, []);
+
+    foreach($iterator as $k => $group) {
+      try {
+        // Because PaginatedSqlIterator will pick up new Groups as we create them,
+        // we need to check for any Owners groups (that we just created) and skip them.
+        if(!$group->isOwners()) {
+          $ownersGid = $Groups->createOwnersGroup($group);
+
+          // We need to manually populate the cache
+          $this->cache['groups']['id'][$group->id]['owners_group_id'] = $ownersGid;
+        }
+      }
+      catch(\Exception $e) {
+        $this->io->error("Failed to create owners group for "
+          . $group->name . " (" . $group->id . "): "
+          . $e->getMessage());
+      }
+    }
+  }
+
+  /**
+   * Insert default CO Settings for COs that don't have settings.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @return void
+   */
+  protected function insertDefaultSettings(): void
+  {
+    // Create a CoSetting for any CO that didn't previously have one.
+
+    $createdSettings = [];
+    $createdCos = array_keys($this->cache['cos']['id']);
+
+    foreach($this->cache['co_settings']['id'] as $co_setting_id => $cached) {
+      $createdSettings[] = $cached['co_id'];
+    }
+
+    $emptySettings = array_values(array_diff($createdCos, $createdSettings));
+
+    if(!empty($emptySettings)) {
+      $CoSettings = TableRegistry::getTableLocator()->get('CoSettings');
+
+      foreach($emptySettings as $coId) {
+        // Insert a default row into CoSettings for this CO ID
+        try {
+          $CoSettings->addDefaults($coId);
+        } catch (\ConflictException $e) {
+          // skip
+        }
+      }
+    }
+  }
+
+  /**
+   * Insert default Pronoun types for all COs.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @return void
+   */
+  protected function insertPronounTypes(): void
+  {
+    // Since the Pronoun MVEA didn't exist in v4, we'll need to create the
+    // default types for all COs.
+
+    $Types = TableRegistry::getTableLocator()->get('Types');
+
+    foreach(array_keys($this->cache['cos']['id']) as $coId) {
+      $Types->addDefault($coId, 'Pronouns.type');
+    }
+  }
+
+  /**
+   * Set a default value for CO Settings Permitted Telephone Number Fields.
+   * Returns CANE as the default permitted telephone number field value.
+   *
+   * @param array $row Row of table data
+   * @return string       Default value CANE
+   * @since  COmanage Registry v5.0.0
+   */
+
+  protected function populateCoSettingsPhone(array $row): string
+  {
+    return PermittedTelephoneNumberFieldsEnum::CANE;
+  }
+}

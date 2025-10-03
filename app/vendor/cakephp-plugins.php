@@ -16,6 +16,7 @@ return [
         'Migrations' => $baseDir . '/vendor/cakephp/migrations/',
         'OrcidSource' => $baseDir . '/plugins/OrcidSource/',
         'SshKeyAuthenticator' => $baseDir . '/plugins/SshKeyAuthenticator/',
-        'TermsAgreer' => $baseDir . '/plugins/TermsAgreer/'
+        'TermsAgreer' => $baseDir . '/plugins/TermsAgreer/',
+        'Transmogrify' => $baseDir . '/plugins/Transmogrify/',
     ],
 ];

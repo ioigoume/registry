@@ -1,0 +1,550 @@
+<?php
+/**
+ * COmanage Registry Transmogrify Command
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * 
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry
+ * @since         COmanage Registry v5.0.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types = 1);
+
+namespace Transmogrify\Command;
+
+use App\Lib\Traits\LabeledLogTrait;
+use App\Lib\Util\DBALConnection;
+use App\Model\Table\MetaTable;
+use App\Service\ConfigLoaderService;
+use App\Service\DbInfoService;
+use Cake\Console\Arguments;
+use Cake\Console\BaseCommand;
+use Cake\Console\ConsoleIo;
+use Cake\Console\ConsoleOptionParser;
+use Cake\ORM\TableRegistry;
+use Cake\Utility\Inflector;
+use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Transmogrify\Lib\Enum\TransmogrifyEnum;
+use Transmogrify\Lib\Traits\CacheTrait;
+use Transmogrify\Lib\Traits\HookRunnersTrait;
+use Transmogrify\Lib\Traits\ManageDefaultsTrait;
+use Transmogrify\Lib\Traits\RowTransformationTrait;
+use Transmogrify\Lib\Traits\TypeMapperTrait;
+use Transmogrify\Lib\Util\CommanLinePrinter;
+use Transmogrify\Lib\Util\DbInfoPrinter;
+use Transmogrify\Lib\Util\RawSqlQueries;
+
+class TransmogrifyCommand extends BaseCommand {
+  use CacheTrait;
+  use TypeMapperTrait;
+  use RowTransformationTrait;
+  use ManageDefaultsTrait;
+  use HookRunnersTrait;
+  use LabeledLogTrait;
+
+  // Tables configuration, loaded from JSON file and extended with schema info.
+  protected array $tables = [];
+
+  // Meta table for version tracking
+  protected MetaTable $metaTable;
+
+  // Array to track boolean fields
+  protected array $booleans = [];
+
+  // Make some objects more easily accessible
+  protected ?DBALConnection $inconn = null;
+  protected ?DBALConnection $outconn = null;
+
+  // Shell arguments, for easier access
+  protected ?Arguments $args = null;
+  protected ?ConsoleIo $io = null;
+
+  /** @var string Absolute path to plugin root directory */
+  private string $pluginRoot;
+
+  /**
+   * Constructor
+   *
+   * @param DbInfoService $dbInfoService Database information service
+   * @since COmanage Registry v5.2.0
+   */
+  public function __construct(
+    private DbInfoService $dbInfoService,
+    private ConfigLoaderService $configLoader,
+  ) {
+    $this->pluginRoot = dirname(__DIR__, 2);
+    parent::__construct();
+  }
+
+  /**
+   * Override run command
+   *
+   * @param array $argv
+   * @param ConsoleIo $io
+   * @return int
+   */
+  public function run(array $argv, ConsoleIo $io): int
+  {
+    $this->inconn = DBALConnection::factory($io, 'transmogrify');
+    $this->outconn = DBALConnection::factory($io);
+    return parent::run($argv, $io);
+  }
+
+  /**
+   * Build an Option Parser.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  ConsoleOptionParser $parser ConsoleOptionParser
+   * @return ConsoleOptionParser         ConsoleOptionParser
+   */
+  
+  protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
+  {
+      // Allow overriding the tables config path
+      $parser->addOption('tables-config', [
+                          'help' => 'Path to transmogrify tables JSON config',
+                          'default' => TransmogrifyEnum::TABLES_JSON_PATH
+                        ]);
+      $parser->addOption('dump-tables-config', [
+                          'help' => 'Output the effective tables configuration (after schema extension) and exit',
+                          'boolean' => true
+                        ]);
+      // Specify a table (or repeat option) to migrate only a subset
+      $parser->addOption('table', [
+                          'help' => 'Migrate only the specified table. Repeat the option to migrate multiple tables',
+                          'multiple' => true
+                        ]);
+      // List available target tables and exit
+      $parser->addOption('list-tables', [
+                          'help' => 'List available target tables from the transmogrify config and exit',
+                          'boolean' => true
+                        ]);
+      // Info options integrated into TransmogrifyCommand
+      $parser->addOption('info', [
+                          'help' => 'Print source and target database configuration and exit',
+                          'boolean' => true
+                        ]);
+      $parser->addOption('info-json', [
+                          'help' => 'Output info in JSON (use with --info)',
+                          'boolean' => true
+                        ]);
+      $parser->addOption('info-ping', [
+                          'help' => 'Ping connections and include connectivity + server version (use with --info or --info-schema)',
+                          'boolean' => true
+                        ]);
+      $parser->addOption('info-schema', [
+                          'help' => 'Print schema information and whether the database is empty (defaults to target). Use --info-schema-role to select source/target',
+                          'boolean' => true
+                        ]);
+      $parser->addOption('info-schema-role', [
+                          'help' => 'When using --info-schema, which database to inspect: source or target (default: target)'
+                        ]);
+      $parser->addOption('login-identifier-copy', [
+                          'help' => __d('command', 'tm.login-identifier-copy'),
+                          'boolean' => true
+                        ]);
+    
+      $parser->addOption('login-identifier-type', [
+                          'help' => __d('command', 'tm.login-identifier-type')
+                        ]);
+    
+      $parser->setEpilog(__d('command', 'tm.epilog'));
+
+      return $parser;
+  }
+
+  /**
+   * Execute the Transmogrify Command.
+   *
+   * @param Arguments $args Command Arguments
+   * @param ConsoleIo $io Console IO
+   * @throws Exception
+   * @since  COmanage Registry v5.0.0
+   */
+
+  public function execute(Arguments $args, ConsoleIo $io): int
+  {
+    $this->args = $args;
+    $this->io = $io;
+
+    // Validate "info" option combinations and handle errors
+    $code = $this->validateInfoOptions($io);
+    if ($code !== null) {
+      return $code;
+    }
+
+    // Handle info modes early (no tables config needed unless ping)
+    $code = $this->maybeHandleInfo();
+    if ($code !== null) {
+      return $code;
+    }
+
+    // Load tables configuration (from JSON) and extend it with schema data
+    $this->loadTablesConfig();
+
+    // Dump tables config if requested
+    $code = $this->maybeDumpTablesConfig($io);
+    if ($code !== null) {
+      return $code;
+    }
+
+    // List tables and exit
+    $code = $this->maybeListTables($io);
+    if ($code !== null) {
+      return $code;
+    }
+
+    // Build list of tables to migrate from --table option and positional args
+    $selected = $this->buildSelectedTables($args);
+
+    // Validate and warn for subset selection
+    $code = $this->maybeValidateSelectedTables($selected, $io);
+    if ($code !== null) {
+      return $code;
+    }
+
+    // Register the current version for future upgrade purposes
+    $this->metaTable = TableRegistry::getTableLocator()->get('Meta');
+    $this->metaTable->setUpgradeVersion();
+    
+    foreach(array_keys($this->tables) as $t) {
+      $modeltableEmpty = true;
+      $notSelected = false;
+
+
+      $io->info(message: sprintf("Transmogrifying table %s(%s)", Inflector::classify($t), $t));
+
+
+      // Step 1: Check if source table exists and warn if not present
+      if(!empty($this->tables[$t]['source'])) {
+        $src = $this->tables[$t]['source'];
+        if (!$this->tableExists($src)) {
+          $this->io->warning("Source table '$src' does not exist in source database, skipping table '$t'");
+          continue;
+        }
+      }
+      // Step 2: Skip tables not in selected subset if specified
+      // We will print a warning and we will parse all the tables because we need to construct the cache.
+      // Nevertheless, we will not allow any database processing
+      if (!empty($selected) && !in_array($t, $selected)) {
+        $notSelected = true;
+        $io->warning("Skipping Transmogrification. Table ($t) is not in the selected subset.");
+      }
+
+      // Step 3: Configure sequence ID for the target table
+      if(!RawSqlQueries::setSequenceId(
+        $this->inconn,
+        $this->outconn,
+        $this->tables[$t]['source'],
+        $t,
+        $this->io
+      )) {
+        $io->warning("Skipping Transmogrification. Can not properly configure the Sequence for the primary key for the Table (\"$t\"");
+        return BaseCommand::CODE_ERROR;
+      }
+
+      // Step 5: Execute any pre-processing hooks for the current table
+      $this->runPreTableHook($t);
+
+      // Step 6: Skip if target table already contains data
+      $Model = TableRegistry::getTableLocator()->get($t);
+      if($Model->find()->count() > 0) {
+        $modeltableEmpty = false;
+        $io->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
+      }
+      
+      // Step 7: Get total count of source records for progress tracking
+      $qualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
+      $count = $this->inconn->fetchOne(RawSqlQueries::buildCountAll($qualifiedTableName));
+
+      // Step 8: Build and execute query to fetch all source records
+      $insql = match(true) {
+        !empty($this->tables[$t]['sqlSelect']) => $this->runSqlSelectHook($t, $qualifiedTableName),
+        default => RawSqlQueries::buildSelectAllOrderedById($qualifiedTableName)
+      };
+      $stmt = $this->inconn->executeQuery($insql);
+
+      $progress = new CommanLinePrinter($io, 'green', 50, true);
+      $progress->start($count);
+      $tally = 0;
+      $warns = 0;
+      $err = 0;
+
+      while ($row = $stmt->fetchAssociative()) {
+        if(!empty($row[ $this->tables[$t]['displayField'] ])) {
+          $io->verbose("$t " . $row[ $this->tables[$t]['displayField'] ]);
+        }
+
+        try {
+          // Step 1: Create a copy of the original row data to preserve it for post-processing
+          $origRow = $row;
+
+          // Step 2: Execute any pre-processing hooks to transform or validate the row data
+          $this->runPreRowHook($t, $origRow, $row);
+
+          // Step 3: Set changelog defaults (created/modified timestamps, user IDs)
+          // Must be done before boolean normalization as it adds new fields
+          $this->populateChangelogDefaults(
+            $t,
+            $row,
+            isset($this->tables[$t]['addChangelog']) && $this->tables[$t]['addChangelog']
+          );
+
+          // Step 4: Convert boolean values to database-compatible format
+          $this->normalizeBooleanFieldsForDb($t, $row);
+
+          // Step 5: Map old field names to new schema field names
+          $this->mapLegacyFieldNames($t, $row);
+
+          // Step 6: Insert the transformed row into the target database
+          $qualifiedTableName = $this->outconn->qualifyTableName($t);
+
+          if($modeltableEmpty && !$notSelected) {
+            $this->outconn->insert($qualifiedTableName, $row);
+            // Step 8: Execute any post-processing hooks after successful insertion
+            $this->runPostRowHook($t, $origRow, $row);
+          }
+
+          // Step 7: Store row data in cache for potential later use
+          $this->cacheResults($t, $row);
+        } catch(ForeignKeyConstraintViolationException $e) {
+          // A foreign key associated with this record did not load, so we can't
+          // load this record. This can happen, eg, because the source_field_id
+          // did not load, perhaps because it was associated with an Org Identity
+          // not linked to a CO Person that was not migrated.
+          $warns++;
+          $progress->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
+        }
+        catch(\InvalidArgumentException $e) {
+          // If we can't find a value for mapping we skip the record
+          // (ie: mapLegacyFieldNames basically requires a successful mapping)
+          $warns++;
+          $progress->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
+        }
+        catch(\Exception $e) {
+          $err++;
+          $progress->error("$t record " . $row['id'] . ": " . $e->getMessage());
+        }
+
+        $tally++;
+
+        if (!$this->args->getOption('quiet') && !$this->args->getOption('verbose')) {
+          $progress->update($tally);
+        }
+      }
+
+      $progress->finish();
+      // Step 10: Output final warning and error counts for the table
+      $io->warning(sprintf('Warnings: %d', $warns));
+      $io->error(sprintf('Errors: %d', $err));
+
+      // Step 11: Execute any post-processing hooks for the table
+      if ($modeltableEmpty && !$notSelected) {
+        $this->runPostTableHook($t);
+      }
+
+      // Prompt for confirmation before processing table
+      $tables = array_keys($this->tables);
+      $currentIndex = array_search($t, $tables);
+      if (isset($tables[$currentIndex + 1])) {
+        $io->info("Next table to process: " . $tables[$currentIndex + 1]);
+      } else {
+        $io->info("This is the last table to process.");
+      }
+
+      $io->ask('Press <return> to continue...');
+    }
+
+    return BaseCommand::CODE_SUCCESS;
+  }
+  
+
+  /**
+   * Validate incompatible/invalid "info" related options.
+   * Returns an exit code when invalid, or null to continue.
+   *
+   * @param ConsoleIo $io Console IO object for output
+   * @return int|null Command exit code or null to continue
+   * @since COmanage Registry v5.2.0
+   */
+  private function validateInfoOptions(ConsoleIo $io): ?int
+  {
+    if (
+      $this->args->getOption('info-ping')
+      && !$this->args->getOption('info')
+      && !$this->args->getOption('info-schema')
+    ) {
+      $io->err('Option --info-ping must be used together with --info or --info-schema.');
+      $io->err('Examples:');
+      $io->err('  bin/cake transmogrify --info --info-ping');
+      $io->err('  bin/cake transmogrify --info-schema --info-ping [--info-schema-role source|target]');
+      return BaseCommand::CODE_ERROR;
+    }
+
+    if (
+      $this->args->getOption('info-schema-role') !== null
+      && !$this->args->getOption('info-schema')
+    ) {
+      $io->err('Option --info-schema-role must be used together with --info-schema.');
+      $io->err('Examples:');
+      $io->err('  bin/cake transmogrify --info-schema --info-schema-role target');
+      $io->err('  bin/cake transmogrify --info-schema --info-ping --info-schema-role source');
+      $io->err('  bin/cake transmogrify --info-schema --info-json --info-schema-role source');
+      return BaseCommand::CODE_ERROR;
+    }
+
+    return null;
+  }
+
+  /**
+   * Handle --info / --info-schema early-exit modes.
+   * Returns exit code if handled, or null to continue normal execution.
+   *
+   * @return int|null Command exit code if handled, null to continue execution
+   * @since COmanage Registry v5.2.0
+   */
+  private function maybeHandleInfo(): ?int
+  {
+    if ($this->args->getOption('info')) {
+      (DbInfoPrinter::initialize($this->io, $this->dbInfoService))->print(
+        (bool)$this->args->getOption('info-json'),
+        (bool)$this->args->getOption('info-ping')
+      );
+      return BaseCommand::CODE_SUCCESS;
+    }
+
+    if ($this->args->getOption('info-schema')) {
+      $role = $this->args->getOption('info-schema-role') ?: 'target';
+      if (!in_array($role, ['source', 'target'], true)) { $role = 'target'; }
+      (DbInfoPrinter::initialize($this->io, $this->dbInfoService))->print(
+        (bool)$this->args->getOption('info-json'),
+        (bool)$this->args->getOption('info-ping'),
+        true,
+        $role
+      );
+      return BaseCommand::CODE_SUCCESS;
+    }
+
+    return null;
+  }
+
+  /**
+   * Load tables configuration from JSON and attach to $this->tables.
+   *
+   * @return void
+   * @since COmanage Registry v5.2.0
+   */
+  private function loadTablesConfig(): void
+  {
+    $path = $this->args->getOption('tables-config') ?? Transmogrify::TABLES_JSON_PATH;
+    if (!str_starts_with($path, $this->pluginRoot . DS)) {
+      $path = $this->pluginRoot . DS . $path;
+    }
+    $this->tables = $this->configLoader->load($path);
+  }
+
+  /**
+   * If requested, dump effective tables configuration and exit.
+   *
+   * @param ConsoleIo $io Console IO object for output
+   * @return int|null Command exit code if dumped, null to continue
+   * @since COmanage Registry v5.2.0
+   */
+  private function maybeDumpTablesConfig(ConsoleIo $io): ?int
+  {
+    if ($this->args->getOption('dump-tables-config')) {
+      $io->out(json_encode($this->tables, JSON_PRETTY_PRINT));
+      return BaseCommand::CODE_SUCCESS;
+    }
+    return null;
+  }
+
+  /**
+   * If requested, list available tables and exit.
+   *
+   * @param ConsoleIo $io Console IO object for output
+   * @return int|null Command exit code if listed, null to continue
+   * @since COmanage Registry v5.2.0
+   */
+  private function maybeListTables(ConsoleIo $io): ?int
+  {
+    if ($this->args->getOption('list-tables')) {
+      $io->out(implode("\n", array_keys($this->tables)));
+      return BaseCommand::CODE_SUCCESS;
+    }
+    return null;
+  }
+
+  /**
+   * Build list of tables from --table options and positional args.
+   *
+   * @param Arguments $args Command arguments
+   * @return array<int, string> List of selected table names
+   * @since COmanage Registry v5.2.0
+   */
+  private function buildSelectedTables(Arguments $args): array
+  {
+    $selected = $args->getArrayOption('table') ?? [];
+    $positional = $args->getArguments();
+    if (!empty($positional)) {
+      $selected = array_merge($selected, $positional);
+    }
+    return array_values(array_unique($selected));
+  }
+
+  /**
+   * Validate selected tables against config and warn about partial migration.
+   * Returns exit code on error, or null if OK.
+   *
+   * @param array $selected List of selected table names
+   * @param ConsoleIo $io Console IO object for output
+   * @return int|null Command exit code on error, null if valid
+   * @since COmanage Registry v5.2.0
+   */
+  private function maybeValidateSelectedTables(array $selected, ConsoleIo $io): ?int
+  {
+    if (!empty($selected)) {
+      $unknown = array_diff($selected, array_keys($this->tables));
+      if (!empty($unknown)) {
+        $io->err('Unknown table(s): ' . implode(', ', $unknown));
+        $io->err('Use --list-tables to see available options.');
+        return BaseCommand::CODE_ERROR;
+      }
+      $io->warning('Migrating a subset of tables may lead to foreign key or type mapping warnings if dependencies are not loaded (eg, types, people, groups).');
+      $io->out('Selected tables: ' . implode(', ', $selected));
+    }
+    return null;
+  }
+
+  /**
+   * Check if a table exists in the source database
+   *
+   * @param string $tableName Name of table to check
+   * @return bool True if table exists
+   * @throws \Exception
+   */
+  protected function tableExists(string $tableName): bool
+  {
+    $dbSchemaManager = $this->inconn->createSchemaManager();
+    $tableList = $dbSchemaManager->listTableNames();
+    return in_array($tableName, $tableList);
+  }
+}

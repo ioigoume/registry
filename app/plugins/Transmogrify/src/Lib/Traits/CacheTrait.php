@@ -1,0 +1,172 @@
+<?php
+/**
+ * COmanage Registry Transmogrify Command / Cache Trait
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry
+ * @since         COmanage Registry v5.2.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types = 1);
+
+namespace Transmogrify\Lib\Traits;
+
+trait CacheTrait
+{
+  /**
+   * Cache for type mappings and related data
+   *
+   * @var array
+   */
+  protected array $cache = [];
+  /**
+   * Cache results as configured for the specified table.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  string $table Table to cache
+   * @param  array  $row   Row of table data
+   */
+
+  protected function cacheResults(string $table, array $row): void
+  {
+    if (empty($this->tables[$table]['cache'])) {
+      return;
+    }
+
+    // Cache the requested fields. For now, at least, we key on row ID only.
+    foreach($this->tables[$table]['cache'] as $field) {
+      if(is_array($field)) {
+        // This is a list of fields, create a composite key that point to the row ID
+
+        $label = "";
+        $key = "";
+
+        foreach($field as $subfield) {
+          // eg: co_id+attribute+value+
+          $label .= $subfield . "+";
+
+          // eg: 2+Identifier.type+eppn+
+          $key .= $row[$subfield] . "+";
+        }
+
+        $this->cache[$table][$label][$key] = $row['id'];
+      } else {
+        // If the row has the field then map id to the requested field.
+        if(array_key_exists($field, $row)) {
+          $this->cache[$table]['id'][ $row['id'] ][$field] = $row[$field];
+        }
+      }
+    }
+  }
+
+  /**
+   * Find CO ID from related record data
+   *
+   * @param array $row Row data containing person_id, external_identity_id, group_id etc
+   * @return int       Mapped CO ID
+   * @throws \InvalidArgumentException When CO not found
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function findCoId(array $row): int
+  {
+    // By the time we're called, we should have transmogrified the Org Identity
+    // and CO Person data, so we can just walk the caches
+
+    if (isset($row['co_id'])) {
+      return (int)$row['co_id'];
+    }
+
+    // Choose the resolution path by precedence using match(true)
+    $coId = match (true) {
+      isset($row['person_id']) => $this->getCoIdFromPersonId((int)$row['person_id']),
+
+      // Map External Identity -> Person -> CO
+      isset($row['external_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['external_identity_id']),
+
+      isset($row['group_id']) => $this->getCoIdFromGroupId((int)$row['group_id']),
+
+      // Legacy/preRow: org_identity_id follows the same External Identity path
+      isset($row['org_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['org_identity_id']),
+
+      isset($row['co_person_id']) => $this->getCoIdFromPersonId((int)$row['co_person_id']),
+
+      default => null,
+    };
+
+    if ($coId !== null) {
+      return $coId;
+    }
+
+    throw new \InvalidArgumentException('CO not found for record');
+  }
+
+  /**
+   * Resolve a CO ID from a CO Person ID via cache.
+   *
+   * @param int $personId
+   * @return int|null
+   */
+  private function getCoIdFromPersonId(int $personId): ?int
+  {
+    if (isset($this->cache['people']['id'][$personId]['co_id'])) {
+      return (int)$this->cache['people']['id'][$personId]['co_id'];
+    }
+    return null;
+  }
+
+  /**
+   * Resolve a CO Person ID from an External Identity (or legacy OrgIdentity) ID via cache.
+   *
+   * @param int $externalIdentityId
+   * @return int|null
+   */
+  private function getPersonIdFromExternalIdentity(int $externalIdentityId): ?int
+  {
+    $personId = $this->cache['external_identities']['id'][$externalIdentityId]['person_id'] ?? null;
+    return $personId !== null ? (int)$personId : null;
+  }
+
+  /**
+   * Resolve a CO ID from a Group ID via cache.
+   *
+   * @param int $groupId
+   * @return int|null
+   */
+  private function getCoIdFromGroupId(int $groupId): ?int
+  {
+    if (isset($this->cache['groups']['id'][$groupId]['co_id'])) {
+      return (int)$this->cache['groups']['id'][$groupId]['co_id'];
+    }
+    return null;
+  }
+
+  /**
+   * Resolve a CO ID starting from an External Identity (or legacy OrgIdentity) ID via cache.
+   *
+   * @param int $externalIdentityId
+   * @return int|null
+   */
+  private function getCoIdFromExternalIdentityId(int $externalIdentityId): ?int
+  {
+    $personId = $this->getPersonIdFromExternalIdentity($externalIdentityId);
+    return $personId !== null ? $this->getCoIdFromPersonId($personId) : null;
+  }
+}

@@ -49,7 +49,8 @@
             "SqlConnector\\": "availableplugins/SqlConnector/src/",
             "SshKeyAuthenticator\\": "plugins/SshKeyAuthenticator/src/",
             "CoreJob\\": "plugins/CoreJob/src/",
-            "TermsAgreer\\": "plugins/TermsAgreer/src/"
+            "TermsAgreer\\": "plugins/TermsAgreer/src/",
+            "Transmogrify\\": "plugins/Transmogrify/src/"
         }
     },
     "autoload-dev": {
@@ -70,7 +71,11 @@
             "SqlConnector\\Test\\": "availableplugins/SqlConnector/tests/",
             "SshKeyAuthenticator\\Test\\": "plugins/SshKeyAuthenticator/tests/",
             "CoreJob\\Test\\": "plugins/CoreJob/tests/",
+<<<<<<< HEAD
             "TermsAgreer\\Test\\": "plugins/TermsAgreer/tests/"
+=======
+            "Transmogrify\\": "plugins/Transmogrify/src/"
+>>>>>>> 8a653bfc (Transmogrify plugin)
         }
     },
     "scripts": {

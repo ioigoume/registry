@@ -1,0 +1,388 @@
+<?php
+/**
+ * COmanage Registry Transmogrify Command / Row Transformation Trait
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry
+ * @since         COmanage Registry v5.2.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types = 1);
+
+namespace Transmogrify\Lib\Traits;
+
+use App\Command\Util\InvalidArgumentException;
+use Transmogrify\Lib\Util\RawSqlQueries;
+use Doctrine\DBAL\Exception;
+
+trait RowTransformationTrait
+{
+  /**
+   * Check if a group membership is actually asserted, and reassign ownerships.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array $origRow Row of table data (original data)
+   * @param  array $row     Row of table data (post fixes)
+   * @throws InvalidArgumentException
+   */
+  protected function reconcileGroupMembershipOwnership(array $origRow, array &$row): void
+  {
+    // We need to handle the various member+owner scenarios, but basically
+    // (1) If 'owner' is set, manually create a Group Membership in the appropriate
+    //     Owners Group (we need to be called via preRow to do this)
+    // (2) If 'member' is NOT set, throw an exception so we don't create
+    //     in invalid membership
+    // (3) Otherwise just return so the Membership gets created
+
+    if($origRow['owner'] && !$origRow['deleted'] && !$origRow['co_group_member_id']) {
+      // Create a membership in the appropriate owners group, but not
+      // on changelog entries
+
+      if(!empty($this->cache['groups']['id'][ $origRow['co_group_id'] ]['owners_group_id'])) {
+        $ownerRow = [
+          'group_id' => $this->cache['groups']['id'][ $origRow['co_group_id'] ]['owners_group_id'],
+          'person_id' => $origRow['co_person_id'],
+          'created' => $origRow['created'],
+          'modified' => $origRow['modified'],
+          'group_member_id' => null,
+          'revision' => 0,
+          'deleted' => 'f',
+          'actor_identifier' => $origRow['actor_identifier']
+        ];
+
+        $tableName = 'group_members';
+        $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
+        $this->outconn->insert($qualifiedTableName, $ownerRow);
+      } else {
+        $this->io->error("Could not find owners group for CoGroupMember " . $origRow['id']);
+      }
+    }
+
+    if(!$row['member'] && !$row['owner']) {
+      throw new \InvalidArgumentException('member not set on GroupMember');
+    }
+  }
+
+  /**
+   * Filter Jobs.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array $origRow Row of table data (original data)
+   * @param  array $row     Row of table data (post fixes)
+   * @throws InvalidArgumentException
+   */
+  protected function validateJobIsTransmogrifiable(array $origRow, array &$row): void
+  {
+    // We don't update any of the attributes, but for rows with unsupported data
+    // we throw an exception so they don't transmogrify.
+
+    if($row['status'] == 'GO' || $row['status'] == 'Q') {
+      throw new \InvalidArgumentException("Job is Queued or In Progress");
+    }
+
+    if($row['job_type'] == 'EX' || $row['job_type'] == 'OS') {
+      throw new \InvalidArgumentException("Legacy Job types cannot be transmogrified");
+    }
+  }
+
+  /**
+   * Translate booleans to string literals to work around DBAL Postgres boolean handling.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  string $table Table Name
+   * @param  array  $row   Row of attributes, fixed in place
+   */
+  protected function normalizeBooleanFieldsForDb(string $table, array &$row): void
+  {
+    $attrs = ['deleted'];
+
+    // We could introspect this from the schema file...
+    if(!empty($this->tables[$table]['booleans'])) {
+      $attrs = array_merge($attrs, $this->tables[$table]['booleans']);
+    }
+
+    foreach($attrs as $a) {
+      if(isset($row[$a]) && gettype($row[$a]) == 'boolean') {
+        // DBAL Postgres boolean handling seems to be somewhat buggy, see history in
+        // this issue: https://github.com/doctrine/dbal/issues/1847
+        // We need to (more generically than this hack) convert from boolean to char
+        // to avoid errors on insert
+        if($this->outconn->isMySQL()) {
+          $row[$a] = ($row[$a] ? '1' : '0');
+        } else {
+          $row[$a] = ($row[$a] ? 't' : 'f');
+        }
+      }
+    }
+  }
+
+  /**
+   * Populate empty Changelog data from legacy records
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  string $table Table Name
+   * @param  array  $row   Row of attributes, fixed in place
+   * @param  bool   $force If true, always create keys
+   */
+  protected function populateChangelogDefaults(string $table, array &$row, bool $force=false): void
+  {
+    if ($force || (array_key_exists('deleted', $row) && is_null($row['deleted']))) {
+      $row['deleted'] = false;
+    }
+
+    if ($force || (array_key_exists('revision', $row) && is_null($row['revision']))) {
+      $row['revision'] = 0;
+    }
+
+    if ($force || (array_key_exists('actor_identifier', $row) && is_null($row['actor_identifier']))) {
+      $row['actor_identifier'] = 'Transmogrification';
+    }
+  }
+
+  /**
+   * Map fields that have been renamed from Registry Classic to Registry PE.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  string $table Table Name
+   * @param  array  $row   Row of attributes, fixed in place
+   * @throws InvalidArgumentException
+   */
+  protected function mapLegacyFieldNames(string $table, array &$row): void
+  {
+    // oldname => newname, or &newname, which is a function to call.
+    // Note functions can return more than one mapping
+
+    if(empty($this->tables[$table]['fieldMap'])) {
+      return;
+    }
+
+    $fields = $this->tables[$table]['fieldMap'];
+
+    foreach ($fields as $oldname => $newname) {
+      // Determine the first character only if $newname is a non-empty string
+      $first = is_string($newname) && $newname !== '' ? $newname[0] : null;
+
+      match (true) {
+        // No mapping: unset the legacy field
+        !$newname => $this->performNoMapping($row, $oldname),
+
+        // Function mapping: compute value by helper method named after the &-prefixed token
+        $first === '&' => $this->performFunctionMapping($row, $oldname, substr((string)$newname, 1), $table),
+
+        // Default value mapping: set only if current value is null
+        $first === '?' => $this->applyDefaultIfNull($row, $oldname, substr((string)$newname, 1)),
+
+        // Direct rename: copy to new name and unset the old one
+        default => $this->renameField($row, $oldname, (string)$newname),
+      };
+    }
+  }
+
+  /**
+   * Process Extended Attributes by converting them to Ad Hoc Attributes.
+   *
+   * @since  COmanage Registry v5.0.0
+   */
+  protected function migrateExtendedAttributesToAdHocAttributes(): void
+  {
+    // This is intended to run AFTER AdHocAttributes so that we don't stomp on
+    // the row identifiers.
+
+    // First, pull the old Extended Attribute configuration.
+    $extendedAttrs = [];
+
+    $tableName = "cm_co_extended_attributes";
+    $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
+    $insql = RawSqlQueries::buildSelectAllOrderedById($qualifiedTableName);
+    $stmt = $this->inconn->query($insql);
+
+    while($row = $stmt->fetch()) {
+      $extendedAttrs[ $row['co_id'] ][] = $row['name'];
+    }
+
+    if(empty($extendedAttrs)) {
+      // No need to do anything further if no attributes are configured
+      return;
+    }
+
+    foreach(array_keys($extendedAttrs) as $coId) {
+      $tableName = "cm_co" . $coId . "_person_extended_attributes";
+      $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
+      $insql = RawSqlQueries::buildSelectAll($qualifiedTableName);
+      $stmt = $this->inconn->query($insql);
+
+      while($eaRow = $stmt->fetch()) {
+        // If we didn't transmogrify the parent row for some reason then trying
+        // to insert the ad_hoc_attributes will throw an error.
+        if(!empty($this->cache['person_roles']['id'][ $eaRow['co_person_role_id'] ])) {
+          foreach($extendedAttrs[$coId] as $ea) {
+            $adhocRow = [
+              'person_role_id'      => $eaRow['co_person_role_id'],
+              'tag'                 => $ea,
+              'value'               => $eaRow[$ea],
+              'created'             => $eaRow['created'],
+              'modified'            => $eaRow['modified']
+            ];
+
+            // Extended Attributes were not changelog enabled
+            $this->populateChangelogDefaults('ad_hoc_attributes', $adhocRow, true);
+            $this->normalizeBooleanFieldsForDb('ad_hoc_attributes', $adhocRow);
+
+            try {
+              $tableName = 'ad_hoc_attributes';
+              $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
+              $this->outconn->insert($qualifiedTableName, $adhocRow);
+            } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException $e) {
+              $this->io->warning("record already exists: " . print_r($adhocRow, true));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Split an External Identity into an External Identity Role.
+   *
+   * @param array $origRow Row of table data (original data)
+   * @param array $row Row of table data (post fixes)
+   * @throws Exception
+   * @since  COmanage Registry v5.0.0
+   */
+
+  protected function mapExternalIdentityToExternalIdentityRole(array $origRow, array $row): void
+  {
+    // the original row has the co_id
+    $roleRow = [];
+
+    // We could set the row ID to be the same as the original parent, but then
+    // we'd have to reset the sequence after the table is finished migrating.
+
+    foreach([
+              // Parent Key
+              'id' => 'external_identity_id',
+              'o' => 'organization',
+              'ou' => 'department',
+              'manager_identifier' => 'manager_identifier',
+              'sponsor_identifier' => 'sponsor_identifier',
+              'status' => 'status',
+              'title' => 'title',
+              'valid_from' => 'valid_from',
+              'valid_through' => 'valid_through',
+              // Fix up changelog
+              'org_identity_id' => 'external_identity_role_id',
+              'revision' => 'revision',
+              'deleted' => 'deleted',
+              'actor_identifier' => 'actor_identifier',
+              'created' => 'created',
+              'modified' => 'modified'
+            ] as $oldKey => $newKey) {
+      $roleRow[$newKey] = $origRow[$oldKey];
+    }
+
+    if(!empty($origRow['affiliation'])) {
+      $row['affiliation'] = $origRow['affiliation'];
+      $roleRow['affiliation_type_id'] = $this->mapAffiliationType(
+        row: $row,
+        coId: $origRow['co_id'] ?? null
+      );
+    }
+
+    $tableName = 'external_identity_roles';
+    
+    // Fix up changelog and booleans prior to insert
+    $this->populateChangelogDefaults($tableName, $roleRow, true);
+    $this->normalizeBooleanFieldsForDb($tableName, $roleRow);
+
+    $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
+    $this->outconn->insert($qualifiedTableName, $roleRow);
+  }
+
+  /**
+   * Unset a legacy field when it has no mapping.
+   *
+   * @param array  &$row Row data to modify
+   * @param string $oldname Name of field to remove
+   * @return void
+   */
+  private function performNoMapping(array &$row, string $oldname): void
+  {
+    unset($row[$oldname]);
+  }
+
+  /**
+   * Compute value for a field via a mapping function name (without the leading &).
+   * Reuses the original field name in-place. Throws if the mapping yields a falsy value.
+   *
+   * @param array  &$row Row data to modify
+   * @param string $oldname Name of field to map
+   * @param string $funcName Name of mapping function to call
+   * @param string $table Table name for error reporting
+   * @return void
+   * @throws \InvalidArgumentException When mapping returns falsy value
+   */
+  private function performFunctionMapping(array &$row, string $oldname, string $funcName, string $table): void
+  {
+    if (!method_exists($this, $funcName)) {
+      throw new \InvalidArgumentException("Mapping function {$funcName} does not exist for {$table} {$oldname}");
+    }
+
+    // We always pass the entire row so the mapping function can implement arbitrary logic
+    $row[$oldname] = $this->$funcName($row);
+
+    // NOTE: mapAffiliationType can return null since extended types might not exist for deleted COs
+    if (!$row[$oldname] && $funcName !== 'mapAffiliationType') {
+      throw new \InvalidArgumentException("Could not find value for {$table} {$oldname}");
+    }
+  }
+
+  /**
+   * Apply a default value only when the current value is strictly null.
+   *
+   * @param array  &$row Row data to modify
+   * @param string $oldname Name of field to check/update
+   * @param string $default Default value to apply if field is null
+   * @return void
+   */
+  private function applyDefaultIfNull(array &$row, string $oldname, string $default): void
+  {
+    if (array_key_exists($oldname, $row) && $row[$oldname] === null) {
+      $row[$oldname] = $default;
+    }
+  }
+
+  /**
+   * Rename a field by copying its value to a new key and removing the old key.
+   *
+   * @param array  &$row Row data to modify
+   * @param string $oldname Original field name
+   * @param string $newname New field name
+   * @return void
+   */
+  private function renameField(array &$row, string $oldname, string $newname): void
+  {
+    // Only copy if the old field exists to avoid notices
+    if (array_key_exists($oldname, $row)) {
+      $row[$newname] = $row[$oldname];
+      unset($row[$oldname]);
+    }
+  }
+}
