@@ -332,16 +332,19 @@ class TransmogrifyCommand extends BaseCommand {
           // not linked to a CO Person that was not migrated.
           $warns++;
           $progress->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
+          $io->ask('Press <enter> to continue...');
         }
         catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $warns++;
           $progress->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
+          $io->ask('Press <enter> to continue...');
         }
         catch(\Exception $e) {
           $err++;
           $progress->error("$t record " . $row['id'] . ": " . $e->getMessage());
+          $io->ask('Press <enter> to continue...');
         }
 
         $tally++;
@@ -357,7 +360,7 @@ class TransmogrifyCommand extends BaseCommand {
       $io->error(sprintf('Errors: %d', $err));
 
       // Step 11: Execute any post-processing hooks for the table
-      if ($modeltableEmpty && $notSelected) {
+      if ($modeltableEmpty && !$notSelected) {
         $this->runPostTableHook($t);
       }
 
@@ -370,7 +373,7 @@ class TransmogrifyCommand extends BaseCommand {
         $io->info("This is the last table to process.");
       }
 
-      $io->ask('Press <return> to continue...');
+      $io->ask('Press <enter> to continue...');
     }
 
     return BaseCommand::CODE_SUCCESS;

@@ -37,6 +37,7 @@ trait CacheTrait
    * @var array
    */
   protected array $cache = [];
+
   /**
    * Cache results as configured for the specified table.
    *

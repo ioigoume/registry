@@ -69,22 +69,23 @@ class RawSqlQueries {
   /**
    * Builds SQL query to select all rows, optionally filtering changelog records
    * @param string $qualifiedTableName Fully qualified table name
-   * @param bool $onlyCurrent Whether to include changelog records (default true)
-   * @param string|null $changelogFK Name of the changelog foreign key column
    * @return string SQL query string
    */
-  public static function buildSelectAll(
-    string $qualifiedTableName,
-    bool $onlyCurrent = false,
-    string $changelogFK = null
-  ): string {
-    if ($onlyCurrent) {
-      if (empty($changelogFK)) {
-        throw new \InvalidArgumentException('changelogFK is required when onlyCurrent is true');
-      }
-      return "SELECT * FROM $qualifiedTableName WHERE $changelogFK IS NULL";
-    }
+  public static function buildSelectAll(string $qualifiedTableName): string {
     return "SELECT * FROM $qualifiedTableName";
+  }
+
+  /**
+   * Builds SQL query to select all rows, filtering changelog records
+   * @param string $qualifiedTableName Fully qualified table name
+   * @param string $changelogFK Changelog Foreign Key
+   * @return string SQL query string
+   */
+  public static function buildSelectAllWithNoChangelong(
+    string $qualifiedTableName,
+    string $changelogFK
+  ): string {
+    return "SELECT * FROM $qualifiedTableName WHERE $changelogFK IS NULL";
   }
 
   /**

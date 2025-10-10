@@ -298,12 +298,37 @@ trait RowTransformationTrait
       $roleRow[$newKey] = $origRow[$oldKey];
     }
 
-    if(!empty($origRow['affiliation'])) {
-      $row['affiliation'] = $origRow['affiliation'];
-      $roleRow['affiliation_type_id'] = $this->mapAffiliationType(
-        row: $row,
-        coId: $origRow['co_id'] ?? null
-      );
+    // Rationale: mapOrgIdentitycoPersonId accepts only the first mapping it finds
+    // (later mappings are treated as legacy/unpooled anomalies and ignored).
+    // Therefore, each ExternalIdentity produces at most one ExternalIdentityRole.
+    // To avoid inserting a bogus self-referential changelog link, do not carry any
+    // legacy key into external_identity_role_id. Start a fresh changelog chain.
+    $roleRow['external_identity_role_id'] = null;
+    $roleRow['revision'] = 0;
+
+
+    try {
+      if (!empty($origRow['affiliation'])) {
+        $row['affiliation'] = $origRow['affiliation'];
+        $roleRow['affiliation_type_id'] = $this->mapAffiliationType(
+          row: $row,
+          coId: $origRow['co_id'] ?? null
+        );
+      }
+    } catch (\Exception $e) {
+      $this->io->warning("Failed to map affiliation type: " . $e->getMessage());
+      if (
+        isset($origRow['co_id'])
+        && (!isset($this->cache['cos'][$origRow['co_id']])
+          || ($this->cache['cos'][$origRow['co_id']]['status'])
+          && $this->cache['cos'][$origRow['co_id']]['status'] == 'TR')
+      ) {
+        // This CO has been deleted, so we can't map the type. We will return null
+        $roleRow['affiliation_type_id'] = null;
+      } else {
+        // Rethrow the exception
+        throw $e;
+      }
     }
 
     $tableName = 'external_identity_roles';
@@ -313,7 +338,13 @@ trait RowTransformationTrait
     $this->normalizeBooleanFieldsForDb($tableName, $roleRow);
 
     $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
-    $this->outconn->insert($qualifiedTableName, $roleRow);
+
+
+    try {
+      $this->outconn->insert($qualifiedTableName, $roleRow);
+    } catch (\Exception $e) {
+      $this->io->warning("record already exists: " . print_r($roleRow, true));
+    }
   }
 
   /**

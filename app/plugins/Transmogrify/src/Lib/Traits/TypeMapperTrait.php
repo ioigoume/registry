@@ -29,7 +29,7 @@ declare(strict_types = 1);
 
 namespace Transmogrify\Lib\Traits;
 
-use App\Lib\Enum\StatusEnum;
+use Doctrine\DBAL\Exception;
 use Transmogrify\Lib\Util\RawSqlQueries;
 use Cake\Utility\Inflector;
 use Transmogrify\Lib\Traits\CacheTrait;
@@ -176,9 +176,10 @@ trait TypeMapperTrait
   /**
    * Map an Org Identity ID to a CO Person ID
    *
-   * @since  COmanage Registry v5.0.0
-   * @param  array $row Row of Org Identity table data
+   * @param array $row Row of Org Identity table data
    * @return int|null        CO Person ID
+   * @throws Exception
+   * @since  COmanage Registry v5.0.0
    */
   protected function mapOrgIdentitycoPersonId(array $row): ?int
   {
@@ -200,7 +201,7 @@ trait TypeMapperTrait
     // do that.) Historical information remains available in history_records,
     // and if the deployer keeps an archive of the old database.
 
-    $oid = (int)$row['id'];
+    $rowId = (int)$row['id'];
 
     if(empty($this->cache['org_identities']['co_people'])) {
       $this->cache['org_identities']['co_people'] = [];
@@ -213,42 +214,40 @@ trait TypeMapperTrait
       $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
 
       // Only fetch current rows (historical/deleted rows are filtered out)
-      $mapsql = RawSqlQueries::buildSelectAll(
+      $mapsql = RawSqlQueries::buildSelectAllWithNoChangelong(
         qualifiedTableName: $qualifiedTableName,
-        onlyCurrent: true,
         changelogFK: $changelogFK
       );
 
       $stmt = $this->inconn->executeQuery($mapsql);
 
-      while ($r = $stmt->fetchAssociative()) {
-        if (!empty($r['org_identity_id'])) {
-          $rOid = (int)$r['org_identity_id'];
-          $rOrevision = (int)$r['revision'];
-          $cop = isset($r['co_person_id']) ? (int)$r['co_person_id'] : null;
+      while($r = $stmt->fetchAssociative()) {
+        $oid = $r['org_identity_id'] ?? null;
 
-          if ($cop === null) {
-            $this->io->warning('Org Identity ' . $rOid . ' has no mapped CO Person ID, skipping');
-            continue;
-          }
-
-          if (isset($this->cache['org_identities']['co_people'][$rOid][$rOrevision])) {
+        if(!empty($oid)) {
+          $rowRev = $r['revision'];
+          if(isset($this->cache['org_identities']['co_people'][ $oid ][ $rowRev ])) {
             // If for some reason we already have a record, it's probably due to
             // improper unpooling from a legacy deployment. We'll accept only the
             // first record and throw warnings on the others.
-            $this->io->verbose('Found duplicate current CO Person mapping for Org Identity ' . $rOid . ', skipping');
-            continue;
-          }
 
-          $this->cache['org_identities']['co_people'][$rOid][$rOrevision] = $cop;
+            $this->io->verbose("Found existing CO Person for Org Identity " . $oid . ", skipping");
+          } else {
+            $this->cache['org_identities']['co_people'][ $oid ][ $rowRev ] = $r['co_person_id'];
+          }
         }
       }
+
+      // Sort the array
+      sort($this->cache['org_identities']['co_people']);
     }
 
-    if (!empty($this->cache['org_identities']['co_people'][$oid])) {
+    if(!empty($this->cache['org_identities']['co_people'][ $rowId ])) {
+      // XXX OrgIdentities with no org identity link are not supported in v5
       // Return the record with the highest revision number
-      $rev = max(array_keys($this->cache['org_identities']['co_people'][ $oid ]));
-      return $this->cache['org_identities']['co_people'][$oid][$rev];
+      $rev = max(array_keys($this->cache['org_identities']['co_people'][ $rowId ]));
+
+      return $this->cache['org_identities']['co_people'][ $rowId ][$rev];
     }
 
     return null;
@@ -302,7 +301,7 @@ trait TypeMapperTrait
     if(empty($this->cache['types']['co_id+attribute+value+'][$key])) {
       if (
         !isset($this->cache['cos'][$coId])
-        || ($this->cache['cos'][$coId]['status'] && $this->cache['cos'][$coId]['status'] == 'TR')
+        || ($this->cache['cos'][$coId]['status'] && in_array($this->cache['cos'][$coId]['status'], ['TR']))
       ) {
         // This CO has been deleted, so we can't map the type. We will return null
         return null;
