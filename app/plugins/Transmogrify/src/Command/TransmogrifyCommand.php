@@ -51,6 +51,7 @@ use Transmogrify\Lib\Traits\TypeMapperTrait;
 use Transmogrify\Lib\Util\CommandLinePrinter;
 use Transmogrify\Lib\Util\DbInfoPrinter;
 use Transmogrify\Lib\Util\RawSqlQueries;
+use Transmogrify\Lib\Util\OrgIdentitiesHealth;
 
 class TransmogrifyCommand extends BaseCommand {
   use CacheTrait;
@@ -166,6 +167,12 @@ class TransmogrifyCommand extends BaseCommand {
                           'help' => __d('command', 'tm.login-identifier-type')
                         ]);
     
+      // Health report option (Org Identities readiness)
+      $parser->addOption('orgidentities-health', [
+                          'help' => 'Run Org Identities health check (eligibility/exclusion breakdown) and exit',
+                          'boolean' => true
+                        ]);
+
       $parser->setEpilog(__d('command', 'tm.epilog'));
 
       return $parser;
@@ -195,6 +202,12 @@ class TransmogrifyCommand extends BaseCommand {
     $code = $this->maybeHandleInfo();
     if ($code !== null) {
       return $code;
+    }
+
+    // Health report: run and exit
+    if ($this->args->getOption('orgidentities-health')) {
+      OrgIdentitiesHealth::run($this->inconn, $this->io);
+      return BaseCommand::CODE_SUCCESS;
     }
 
     // Load tables configuration (from JSON) and extend it with schema data
@@ -273,7 +286,6 @@ class TransmogrifyCommand extends BaseCommand {
       
       // Step 7: Get total count of source records for progress tracking
       $qualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
-      $count = $this->inconn->fetchOne(RawSqlQueries::buildCountAll($qualifiedTableName));
 
       // Step 8: Build and execute query to fetch all source records
       $insql = match(true) {
@@ -283,6 +295,13 @@ class TransmogrifyCommand extends BaseCommand {
       $stmt = $this->inconn->executeQuery($insql);
 
       $progress = new CommandLinePrinter($io, 'green', 50, true);
+      // If a custom SELECT is used, count the exact result set; otherwise count the whole table
+      if (!empty($this->tables[$t]['sqlSelect'])) {
+        $countSql = RawSqlQueries::buildCountFromSelect($insql);
+        $count = (int)$this->inconn->fetchOne($countSql);
+      } else {
+        $count = (int)$this->inconn->fetchOne(RawSqlQueries::buildCountAll($qualifiedTableName));
+      }
       $progress->start($count);
       $tally = 0;
       $warns = 0;

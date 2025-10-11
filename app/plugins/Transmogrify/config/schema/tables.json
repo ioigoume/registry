@@ -129,6 +129,7 @@
         "source": "cm_org_identities",
         "displayField": "id",
         "cache": ["person_id"],
+        "sqlSelect": "orgidentitiesSqlSelect",
         "postRow": "mapExternalIdentityToExternalIdentityRole",
         "fieldMap": {
             "co_id": null,

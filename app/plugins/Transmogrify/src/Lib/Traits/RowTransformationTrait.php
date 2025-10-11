@@ -339,12 +339,7 @@ trait RowTransformationTrait
 
     $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
 
-
-    try {
-      $this->outconn->insert($qualifiedTableName, $roleRow);
-    } catch (\Exception $e) {
-      $this->io->warning("record already exists: " . print_r($roleRow, true));
-    }
+    $this->outconn->insert($qualifiedTableName, $roleRow);
   }
 
   /**

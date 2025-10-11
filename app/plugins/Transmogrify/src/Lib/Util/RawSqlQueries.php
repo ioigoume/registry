@@ -42,6 +42,7 @@ class RawSqlQueries {
    * Builds SQL query to get maximum ID from a table
    * @param string $qualifiedTableName Fully qualified table name
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildSelectMaxId(string $qualifiedTableName): string {
     return 'SELECT MAX(id) FROM ' . $qualifiedTableName;
@@ -51,15 +52,33 @@ class RawSqlQueries {
    * Builds SQL query to count all rows in a table
    * @param string $qualifiedTableName Fully qualified table name
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildCountAll(string $qualifiedTableName): string {
     return 'SELECT COUNT(*) FROM ' . $qualifiedTableName;
   }
 
   /**
+   * Build a portable COUNT(*) wrapper around an arbitrary SELECT statement.
+   * Strips a trailing ORDER BY to satisfy engines that disallow ORDER BY in subqueries.
+   *
+   * @param string $selectSql Arbitrary SELECT SQL
+   * @return string           SQL that returns a single COUNT(*)
+   * @since  COmanage Registry v5.2.0
+   */
+  public static function buildCountFromSelect(string $selectSql): string {
+    // Remove trailing ORDER BY ... (simple heuristic, works for our generated queries)
+    $sql = preg_replace('/\s+ORDER\s+BY\s+[\s\S]*$/i', '', $selectSql);
+
+    return "SELECT COUNT(*) FROM ($sql) subq";
+  }
+
+
+  /**
    * Builds SQL query to select all rows ordered by ID ascending
    * @param string $qualifiedTableName Fully qualified table name
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildSelectAllOrderedById(string $qualifiedTableName): string {
     return 'SELECT * FROM ' . $qualifiedTableName . ' ORDER BY id ASC';
@@ -70,6 +89,7 @@ class RawSqlQueries {
    * Builds SQL query to select all rows, optionally filtering changelog records
    * @param string $qualifiedTableName Fully qualified table name
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildSelectAll(string $qualifiedTableName): string {
     return "SELECT * FROM $qualifiedTableName";
@@ -80,6 +100,7 @@ class RawSqlQueries {
    * @param string $qualifiedTableName Fully qualified table name
    * @param string $changelogFK Changelog Foreign Key
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildSelectAllWithNoChangelong(
     string $qualifiedTableName,
@@ -94,6 +115,7 @@ class RawSqlQueries {
    * @param int $nextId Next ID value to set
    * @param bool $isMySQL Whether target database is MySQL
    * @return string SQL query string
+   * @since  COmanage Registry v5.2.0
    */
   public static function buildSequenceReset(string $qualifiedTableName, int $nextId, bool $isMySQL): string {
     if($isMySQL) {
@@ -171,6 +193,19 @@ class RawSqlQueries {
 
   public static function roleSqlSelect(string $tableName, bool $isMySQL): string {
     return RawSqlQueries::ROLE_SQL_SELECT;
+  }
+
+
+  /**
+   * Return SQL used to select Organization Identities from inbound database.
+   *
+   * @param string $tableName Name of the SQL table
+   * @param bool $isMySQL Whether the database is MySQL
+   * @return string SQL string to select rows from inbound database
+   * @since  COmanage Registry v5.2.0
+   */
+  public static function orgidentitiesSqlSelect(string $tableName, bool $isMySQL): string {
+    return RawSqlQueries::ORG_IDENTITIES_SQL_SELECT;
   }
 
   // Any COU at any time can be made the child of another COU
@@ -329,9 +364,31 @@ class RawSqlQueries {
     SQL;
 
   /**
+   * SQL template for selecting organization identities that have at least one org identity link
+   */
+  final const ORG_IDENTITIES_SQL_SELECT = <<<SQL
+    -- Org identities whose current (non-changelog) link points to an existing Person
+    SELECT *
+    FROM cm_org_identities oi
+    WHERE EXISTS (
+      SELECT 1
+      FROM cm_co_org_identity_links coil
+      JOIN cm_co_people p
+        ON p.id = coil.co_person_id
+      WHERE coil.org_identity_id = oi.id
+        AND coil.co_org_identity_link_id IS NULL   -- current rows only
+        AND coil.co_person_id IS NOT NULL          -- require a person reference
+        -- also exclude soft-deleted people:
+        -- AND (p.deleted IS NULL OR p.deleted = false)
+    )
+    ORDER BY oi.id;
+  SQL;
+
+
+  /**
    * SQL template for selecting role records with affiliation defaulting to 'member'
    */
-  final const ROLE_SQL_SELECT = <<<ROLE
+  final const ROLE_SQL_SELECT = <<<SQL
     WITH RECURSIVE generation AS (
       SELECT
           id,
@@ -418,5 +475,109 @@ class RawSqlQueries {
         actor_identifier
     FROM generation
     ORDER BY generation_number ASC, id ASC;
-    ROLE;
+    SQL;
+
+  /**
+   * SQL template for checking health of organization identities and related data
+   */
+  final const ORGIDENTITIES_HEALTH_SQL_QUERY = <<<SQL
+        -- Summary of Org Identity inclusion/exclusion based on non-historical links
+        -- "Non-historical link" means a row where co_org_identity_link_id IS NULL
+        
+        SELECT 'A) No non-historical OrgIdentityLink rows (co_org_identity_link_id IS NULL)' AS reason,
+               0 AS included_count,
+               COUNT(*) AS excluded_count,
+               'x' AS indicator
+        FROM cm_org_identities oi
+        WHERE NOT EXISTS (
+          SELECT 1
+          FROM cm_co_org_identity_links coil
+          WHERE coil.org_identity_id = oi.id
+            AND coil.co_org_identity_link_id IS NULL
+        )
+        UNION ALL
+        SELECT 'B) Has non-historical link(s) but all co_person_id are NULL' AS reason,
+               0 AS included_count,
+               COUNT(*) AS excluded_count,
+               'x' AS indicator
+        FROM cm_org_identities oi
+        WHERE EXISTS (
+          SELECT 1
+          FROM cm_co_org_identity_links coil
+          WHERE coil.org_identity_id = oi.id
+            AND coil.co_org_identity_link_id IS NULL
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM cm_co_org_identity_links coil
+          WHERE coil.org_identity_id = oi.id
+            AND coil.co_org_identity_link_id IS NULL
+            AND coil.co_person_id IS NOT NULL
+        )
+        UNION ALL
+        SELECT 'C) Has at least one non-historical link with a non-NULL co_person_id' AS reason,
+               COUNT(DISTINCT oi.id) AS included_count,
+               0 AS excluded_count,
+               '✓' AS indicator
+        FROM cm_org_identities oi
+        WHERE EXISTS (
+          SELECT 1
+          FROM cm_co_org_identity_links coil
+          WHERE coil.org_identity_id = oi.id
+            AND coil.co_org_identity_link_id IS NULL
+            AND coil.co_person_id IS NOT NULL
+        )
+        UNION ALL
+        -- Totals
+        SELECT 'Included (total)' AS reason,
+               COUNT(DISTINCT oi.id) AS included_count,
+               0 AS excluded_count,
+               '✓' AS indicator
+        FROM cm_org_identities oi
+        WHERE EXISTS (
+          SELECT 1
+          FROM cm_co_org_identity_links coil
+          WHERE coil.org_identity_id = oi.id
+            AND coil.co_org_identity_link_id IS NULL
+            AND coil.co_person_id IS NOT NULL
+        )
+        UNION ALL
+        SELECT 'Excluded (total)' AS reason,
+               0 AS included_count,
+               COUNT(*) AS excluded_count,
+               'x' AS indicator
+        FROM cm_org_identities oi
+        WHERE
+          -- No non-historical link
+          NOT EXISTS (
+            SELECT 1
+            FROM cm_co_org_identity_links coil
+            WHERE coil.org_identity_id = oi.id
+              AND coil.co_org_identity_link_id IS NULL
+          )
+          OR
+          -- Has non-historical link(s) but none with a non-NULL co_person_id
+          (
+            EXISTS (
+              SELECT 1
+              FROM cm_co_org_identity_links coil
+              WHERE coil.org_identity_id = oi.id
+                AND coil.co_org_identity_link_id IS NULL
+            )
+            AND NOT EXISTS (
+              SELECT 1
+              FROM cm_co_org_identity_links coil
+              WHERE coil.org_identity_id = oi.id
+                AND coil.co_org_identity_link_id IS NULL
+                AND coil.co_person_id IS NOT NULL
+            )
+          )
+        UNION ALL
+        SELECT 'Total Org Identities' AS reason,
+               COUNT(*) AS included_count,
+               0 AS excluded_count,
+               '-' AS indicator
+        FROM cm_org_identities
+        ORDER BY reason;
+  SQL;
 }

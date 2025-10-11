@@ -203,7 +203,7 @@ trait TypeMapperTrait
 
     $rowId = (int)$row['id'];
 
-    if(empty($this->cache['org_identities']['co_people'])) {
+    if (empty($this->cache['org_identities']['co_people'])) {
       $this->cache['org_identities']['co_people'] = [];
 
       // Build cache on first use
@@ -213,7 +213,7 @@ trait TypeMapperTrait
       $changelogFK = 'co_org_identity_link_id';
       $qualifiedTableName = $this->inconn->qualifyTableName($tableName);
 
-      // Only fetch current rows (historical/deleted rows are filtered out)
+      // Only fetch current rows (historical/changelog rows are filtered out)
       $mapsql = RawSqlQueries::buildSelectAllWithNoChangelong(
         qualifiedTableName: $qualifiedTableName,
         changelogFK: $changelogFK
@@ -221,7 +221,7 @@ trait TypeMapperTrait
 
       $stmt = $this->inconn->executeQuery($mapsql);
 
-      while($r = $stmt->fetchAssociative()) {
+      while ($r = $stmt->fetchAssociative()) {
         $oid = $r['org_identity_id'] ?? null;
 
         if(!empty($oid)) {
@@ -233,23 +233,31 @@ trait TypeMapperTrait
 
             $this->io->verbose("Found existing CO Person for Org Identity " . $oid . ", skipping");
           } else {
-            $this->cache['org_identities']['co_people'][ $oid ][ $rowRev ] = $r['co_person_id'];
+            // Store as-is; we'll resolve the latest revision on lookup
+            $this->cache['org_identities']['co_people'][ $oid ][ $rowRev ] = (int)$r['co_person_id'];
           }
         }
       }
 
-      // Sort the array
-      sort($this->cache['org_identities']['co_people']);
+      // Preserve keys while providing the deterministic order of revisions
+      foreach ($this->cache['org_identities']['co_people'] as &$revisions) {
+        if (is_array($revisions)) {
+          ksort($revisions, SORT_NUMERIC);
+        }
+      }
+      unset($revisions);
     }
 
-    if(!empty($this->cache['org_identities']['co_people'][ $rowId ])) {
+    if (!empty($this->cache['org_identities']['co_people'][$rowId])) {
       // XXX OrgIdentities with no org identity link are not supported in v5
       // Return the record with the highest revision number
-      $rev = max(array_keys($this->cache['org_identities']['co_people'][ $rowId ]));
+      $revisions = $this->cache['org_identities']['co_people'][$rowId];
+      $rev = max(array_keys($revisions));
 
-      return $this->cache['org_identities']['co_people'][ $rowId ][$rev];
+      return (int)$revisions[$rev];
     }
 
+    // No current mapping found for this Org Identity
     return null;
   }
 

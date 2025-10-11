@@ -60,6 +60,9 @@ These options come directly from TransmogrifyCommand::buildOptionParser.
 - --login-identifier-type TYPE
   - Identifier type value to use for login identifiers when --login-identifier-copy is set.
 
+- --orgidentities-health
+  - Run Org Identities health check (eligibility/exclusion breakdown based on non-historical links and person existence) and print a transmogrification readiness report, then exit.
+
 
 ## Typical usage
 
