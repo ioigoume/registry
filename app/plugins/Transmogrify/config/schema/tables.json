@@ -150,6 +150,7 @@
         "displayField": "name",
         "cache": ["co_id", "owners_group_id"],
         "booleans": ["nesting_mode_all", "open"],
+        "preRow": "applyCheckGroupNameARRule",
         "fieldMap": {
             "auto": null,
             "co_group_id": "group_id",

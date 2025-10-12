@@ -37,7 +37,6 @@ use Cake\Console\ConsoleIo;
  * Contains reusable SQL template builders and specialized queries for handling COUs and roles
  */
 class RawSqlQueries {
-  // Generic SQL builders and templates moved from TransmogrifyCommand
   /**
    * Builds SQL query to get maximum ID from a table
    * @param string $qualifiedTableName Fully qualified table name
@@ -98,8 +97,8 @@ class RawSqlQueries {
   /**
    * Builds SQL query to select all rows, filtering changelog records
    * @param string $qualifiedTableName Fully qualified table name
-   * @param string $changelogFK Changelog Foreign Key
-   * @return string SQL query string
+   * @param string $changelogFK Changelog Foreign Key column name
+   * @return string SQL query returning all non-changelog records
    * @since  COmanage Registry v5.2.0
    */
   public static function buildSelectAllWithNoChangelong(
@@ -111,10 +110,10 @@ class RawSqlQueries {
 
   /**
    * Builds SQL query to reset sequence/auto-increment value for a table
-   * @param string $qualifiedTableName Fully qualified table name
-   * @param int $nextId Next ID value to set
-   * @param bool $isMySQL Whether target database is MySQL
-   * @return string SQL query string
+   * @param string $qualifiedTableName Complete table name including schema if applicable
+   * @param int $nextId Next sequence/auto-increment value to set
+   * @param bool $isMySQL True if target is MySQL, false for PostgreSQL
+   * @return string SQL query string to reset sequence
    * @since  COmanage Registry v5.2.0
    */
   public static function buildSequenceReset(string $qualifiedTableName, int $nextId, bool $isMySQL): string {
@@ -171,7 +170,6 @@ class RawSqlQueries {
    * @param  bool   $isMySQL  Whether the database is MySQL
    * @return string SQL string to select rows from inbound database
    */
-
   public static function couSqlSelect(string $tableName, bool $isMySQL): string {
     if($isMySQL) {
       $sqlTemplate = RawSqlQueries::COU_SQL_SELECT_TEMPLATE_MYSQL;
@@ -190,18 +188,16 @@ class RawSqlQueries {
    * @param  bool   $isMySQL  Whether the database is MySQL
    * @return string SQL string to select rows from inbound database
    */
-
   public static function roleSqlSelect(string $tableName, bool $isMySQL): string {
     return RawSqlQueries::ROLE_SQL_SELECT;
   }
 
-
   /**
    * Return SQL used to select Organization Identities from inbound database.
    *
-   * @param string $tableName Name of the SQL table
-   * @param bool $isMySQL Whether the database is MySQL
-   * @return string SQL string to select rows from inbound database
+   * @param string $tableName Name of the database table containing organization identities
+   * @param bool $isMySQL Whether the target database is MySQL (true) or PostgreSQL (false)
+   * @return string SQL string to select organization identity rows from inbound database
    * @since  COmanage Registry v5.2.0
    */
   public static function orgidentitiesSqlSelect(string $tableName, bool $isMySQL): string {
@@ -580,4 +576,60 @@ class RawSqlQueries {
         FROM cm_org_identities
         ORDER BY reason;
   SQL;
+
+  /**
+   * SQL template for checking health of groups names against AR-Group-9 rule
+   * - Invalid when group_type = 'S' and (name contains ":" OR name equals "CO" case-insensitively)
+   * - Produces human-readable reasons with included/excluded columns and an indicator
+   */
+  final const STANDARD_GROUP_ARG9_SQL_QUERY = <<<SQL
+      SELECT 'Invalid: Standard group name contains ":"' AS reason,
+             0 AS included_count,
+             COUNT(*) AS excluded_count,
+             'x' AS indicator
+        FROM cm_co_groups
+       WHERE group_type = 'S' AND name LIKE '%:%'
+      UNION ALL
+      SELECT 'Invalid: Standard group name equals "CO"' AS reason,
+             0 AS included_count,
+             COUNT(*) AS excluded_count,
+             'x' AS indicator
+        FROM cm_co_groups
+       WHERE group_type = 'S' AND UPPER(TRIM(name)) = 'CO'
+      UNION ALL
+      SELECT 'Valid: Does not violate the naming rule' AS reason,
+             COUNT(*) AS included_count,
+             0 AS excluded_count,
+             '✓' AS indicator
+        FROM cm_co_groups
+       WHERE NOT (
+               group_type = 'S'
+               AND (name LIKE '%:%' OR UPPER(TRIM(name)) = 'CO')
+             )
+      UNION ALL
+      SELECT 'Invalid (total)' AS reason,
+             0 AS included_count,
+             COUNT(*) AS excluded_count,
+             'x' AS indicator
+        FROM cm_co_groups
+       WHERE group_type = 'S'
+         AND (name LIKE '%:%' OR UPPER(TRIM(name)) = 'CO')
+      UNION ALL
+      SELECT 'Valid (total)' AS reason,
+             COUNT(*) AS included_count,
+             0 AS excluded_count,
+             '✓' AS indicator
+        FROM cm_co_groups
+       WHERE NOT (
+               group_type = 'S'
+               AND (name LIKE '%:%' OR UPPER(TRIM(name)) = 'CO')
+             )
+      UNION ALL
+      SELECT 'Total Groups' AS reason,
+             COUNT(*) AS included_count,
+             0 AS excluded_count,
+             '-' AS indicator
+        FROM cm_co_groups
+      ORDER BY reason;
+    SQL;
 }

@@ -59,12 +59,12 @@ trait TypeMapperTrait
 
   public const SERVER_TYPE_MAP = [
     'HT' => 'CoreServer.HttpServers',
-    'KA' => 'CoreServer.KafkaServerS',
-    'KC' => 'CoreServer.KdcServerS',
-    'LD' => 'CoreServer.LdapServerS',
-    'MT' => 'CoreServer.MatchServerS',
-    'O2' => 'CoreServer.Oauth2ServerS',
-    'SQ' => 'CoreServer.SqlServerS',
+    'KA' => 'CoreServer.KafkaServers',
+    'KC' => 'CoreServer.KdcServers',
+    'LD' => 'CoreServer.LdapServers',
+    'MT' => 'CoreServer.MatchServers',
+    'O2' => 'CoreServer.Oauth2Servers',
+    'SQ' => 'CoreServer.SqlServers',
   ];
 
   /**

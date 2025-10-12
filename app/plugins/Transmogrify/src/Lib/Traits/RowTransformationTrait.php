@@ -30,11 +30,62 @@ declare(strict_types = 1);
 namespace Transmogrify\Lib\Traits;
 
 use App\Command\Util\InvalidArgumentException;
+use App\Lib\Enum\GroupTypeEnum;
 use Transmogrify\Lib\Util\RawSqlQueries;
 use Doctrine\DBAL\Exception;
 
 trait RowTransformationTrait
 {
+
+  /**
+   * Apply validation rules for CoGroup names during transformation
+   *
+   * @param array $origRow Original row data from source database
+   * @param array $row Row data to be transformed, passed by reference
+   * @return void
+   * @throws \InvalidArgumentException If group name validation fails
+   */
+  protected function applyCheckGroupNameARRule(array $origRow, array &$row): void
+  {
+    // Default selection rule for CoGroups (AR-Group-9):
+    // For any Standard ("S") group:
+    //  - If name equals 'CO' (case-insensitive, trimmed), throw and skip migration (always).
+    //  - If name contains ':', by default throw and skip migration.
+    //    If the optional --groups-colon-replacement flag is set, replace ':' with the provided string instead.
+
+    $gtype = $origRow['group_type'] ?? null;
+    $name = (string)($origRow['name'] ?? '');
+
+    if ($gtype === GroupTypeEnum::Standard) {
+      // Disallow exact "CO" (case-insensitive, trimmed) unconditionally
+      if ($name !== '' && strtoupper(trim($name)) === 'CO') {
+        throw new \InvalidArgumentException('Standard CoGroup name "CO" is invalid by default and cannot be auto-renamed');
+      }
+
+      // Handle colon rule
+      if ($name !== '' && str_contains($name, ':')) {
+        // Optional, opt-in replacement
+        $replacement = (string)($this->args?->getOption('groups-colon-replacement') ?? '');
+        if ($replacement === '' && ($this->args?->getOption('groups-colon-replacement-dash') === true)) {
+          $replacement = '-';
+        }
+        if ($replacement !== '') {
+          $newName = str_replace(':', $replacement, $name);
+          if ($newName === '') {
+            // Guard against accidental empty name
+            throw new \InvalidArgumentException('Replacing ":" produced an empty Standard CoGroup name; adjust --groups-colon-replacement');
+          }
+          $row['name'] = $newName;
+          $this->io?->verbose(sprintf('Replaced ":" in Standard CoGroup name "%s" -> "%s"', $name, $newName));
+        } else {
+          // Default: error out (no auto-replacement)
+          throw new \InvalidArgumentException('Standard CoGroup names cannot contain a colon by default: ' . $name);
+        }
+      }
+    }
+  }
+
+
   /**
    * Check if a group membership is actually asserted, and reassign ownerships.
    *
@@ -332,7 +383,7 @@ trait RowTransformationTrait
     }
 
     $tableName = 'external_identity_roles';
-    
+
     // Fix up changelog and booleans prior to insert
     $this->populateChangelogDefaults($tableName, $roleRow, true);
     $this->normalizeBooleanFieldsForDb($tableName, $roleRow);
@@ -354,6 +405,7 @@ trait RowTransformationTrait
     unset($row[$oldname]);
   }
 
+
   /**
    * Compute value for a field via a mapping function name (without the leading &).
    * Reuses the original field name in-place. Throws if the mapping yields a falsy value.
@@ -363,7 +415,7 @@ trait RowTransformationTrait
    * @param string $funcName Name of mapping function to call
    * @param string $table Table name for error reporting
    * @return void
-   * @throws \InvalidArgumentException When mapping returns falsy value
+   * @throws \InvalidArgumentException When mapping returns falsy value or function not found
    */
   private function performFunctionMapping(array &$row, string $oldname, string $funcName, string $table): void
   {

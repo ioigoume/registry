@@ -63,6 +63,12 @@ These options come directly from TransmogrifyCommand::buildOptionParser.
 - --orgidentities-health
   - Run Org Identities health check (eligibility/exclusion breakdown based on non-historical links and person existence) and print a transmogrification readiness report, then exit.
 
+- --groups-health
+  - Run Groups health check (AR‑Group‑9: invalid Standard group names) and print a transmogrification readiness report, then exit.
+
+- --groups-colon-replacement STRING
+  - Optional: replace ":" with STRING in Standard group names during migration (opt‑in). Use with care; the name "CO" remains invalid and will not be auto‑renamed.
+
 
 ## Typical usage
 
@@ -168,3 +174,40 @@ You’ll see a fixed‑width table with Reason, Included/Excluded counts, and an
 - C) Has at least one non‑historical link with a non‑NULL co_person_id (included)
 
 Totals summarize overall readiness. Use this report to address data conditions (eg, missing person links) so that important Org Identities are eligible for migration.
+
+### Recommended preflight: Groups Health command (Standard naming rule)
+
+Transmogrify enforces a naming rule for Standard groups: a Standard group is considered invalid if its name contains a colon (:) or equals “CO” (case‑insensitive, trimmed). Invalid Standard groups will not be migrated by default and require admin action (eg, rename) before proceeding.
+
+Run this health check to see how many groups are affected and where action is needed:
+
+```bash
+bin/cake transmogrify --groups-health
+```
+
+You’ll see a fixed‑width table with Reason, Included/Excluded counts, and an Indicator (✓ valid/eligible, x invalid/action required). Reasons are:
+- Invalid: Standard group name contains “:” (excluded)
+    - Standard groups (type S) whose name includes a colon are considered invalid by default and require renaming before migration.
+
+- Invalid: Standard group name equals “CO” (excluded)
+    - Standard groups (type S) named exactly “CO” (case‑insensitive, trimmed) are considered invalid and require renaming.
+
+- Valid: Does not violate the naming rule (included)
+    - All other groups: either not Standard type, or Standard whose name does not contain “:” and is not exactly “CO”.
+
+Totals summarize overall readiness:
+- Invalid (total): total number of invalid Standard groups (sum of the invalid reasons).
+- Valid (total): total number of groups eligible to migrate without renaming.
+- Total Groups: grand total of groups evaluated (valid + invalid).
+
+Use this report to identify Standard groups that must be renamed to comply with the rule. After remediation, re‑run the health check and verify that Invalid (total) is 0 and all groups you intend to migrate appear under Valid.
+
+Optional remediation helper (opt‑in): colon replacement
+- By default, Transmogrify does not change group names and will error on invalid Standard names.
+- You can opt in to replace “:” in Standard group names with a safer character or string during migration. The special name “CO” remains invalid and is not auto‑renamed.
+
+Example (replace ":" with "-"):
+
+```bash
+bin/cake transmogrify --groups-colon-replacement '-'
+```

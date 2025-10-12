@@ -18,7 +18,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- * 
+ *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry
  * @since         COmanage Registry v5.0.0
@@ -52,6 +52,7 @@ use Transmogrify\Lib\Util\CommandLinePrinter;
 use Transmogrify\Lib\Util\DbInfoPrinter;
 use Transmogrify\Lib\Util\RawSqlQueries;
 use Transmogrify\Lib\Util\OrgIdentitiesHealth;
+use Transmogrify\Lib\Util\GroupsHealth;
 
 class TransmogrifyCommand extends BaseCommand {
   use CacheTrait;
@@ -116,66 +117,82 @@ class TransmogrifyCommand extends BaseCommand {
    * @param  ConsoleOptionParser $parser ConsoleOptionParser
    * @return ConsoleOptionParser         ConsoleOptionParser
    */
-  
+
   protected function buildOptionParser(ConsoleOptionParser $parser): ConsoleOptionParser
   {
-      // Allow overriding the tables config path
-      $parser->addOption('tables-config', [
-                          'help' => 'Path to transmogrify tables JSON config',
-                          'default' => TransmogrifyEnum::TABLES_JSON_PATH
-                        ]);
-      $parser->addOption('dump-tables-config', [
-                          'help' => 'Output the effective tables configuration (after schema extension) and exit',
-                          'boolean' => true
-                        ]);
-      // Specify a table (or repeat option) to migrate only a subset
-      $parser->addOption('table', [
-                          'help' => 'Migrate only the specified table. Repeat the option to migrate multiple tables',
-                          'multiple' => true
-                        ]);
-      // List available target tables and exit
-      $parser->addOption('list-tables', [
-                          'help' => 'List available target tables from the transmogrify config and exit',
-                          'boolean' => true
-                        ]);
-      // Info options integrated into TransmogrifyCommand
-      $parser->addOption('info', [
-                          'help' => 'Print source and target database configuration and exit',
-                          'boolean' => true
-                        ]);
-      $parser->addOption('info-json', [
-                          'help' => 'Output info in JSON (use with --info)',
-                          'boolean' => true
-                        ]);
-      $parser->addOption('info-ping', [
-                          'help' => 'Ping connections and include connectivity + server version (use with --info or --info-schema)',
-                          'boolean' => true
-                        ]);
-      $parser->addOption('info-schema', [
-                          'help' => 'Print schema information and whether the database is empty (defaults to target). Use --info-schema-role to select source/target',
-                          'boolean' => true
-                        ]);
-      $parser->addOption('info-schema-role', [
-                          'help' => 'When using --info-schema, which database to inspect: source or target (default: target)'
-                        ]);
-      $parser->addOption('login-identifier-copy', [
-                          'help' => __d('command', 'tm.login-identifier-copy'),
-                          'boolean' => true
-                        ]);
-    
-      $parser->addOption('login-identifier-type', [
-                          'help' => __d('command', 'tm.login-identifier-type')
-                        ]);
-    
-      // Health report option (Org Identities readiness)
-      $parser->addOption('orgidentities-health', [
-                          'help' => 'Run Org Identities health check (eligibility/exclusion breakdown) and exit',
-                          'boolean' => true
-                        ]);
+    // Allow overriding the tables config path
+    $parser->addOption('tables-config', [
+      'help' => 'Path to transmogrify tables JSON config',
+      'default' => TransmogrifyEnum::TABLES_JSON_PATH
+    ]);
+    $parser->addOption('dump-tables-config', [
+      'help' => 'Output the effective tables configuration (after schema extension) and exit',
+      'boolean' => true
+    ]);
+    // Specify a table (or repeat option) to migrate only a subset
+    $parser->addOption('table', [
+      'help' => 'Migrate only the specified table. Repeat the option to migrate multiple tables',
+      'multiple' => true
+    ]);
+    // List available target tables and exit
+    $parser->addOption('list-tables', [
+      'help' => 'List available target tables from the transmogrify config and exit',
+      'boolean' => true
+    ]);
+    // Info options integrated into TransmogrifyCommand
+    $parser->addOption('info', [
+      'help' => 'Print source and target database configuration and exit',
+      'boolean' => true
+    ]);
+    $parser->addOption('info-json', [
+      'help' => 'Output info in JSON (use with --info)',
+      'boolean' => true
+    ]);
+    $parser->addOption('info-ping', [
+      'help' => 'Ping connections and include connectivity + server version (use with --info or --info-schema)',
+      'boolean' => true
+    ]);
+    $parser->addOption('info-schema', [
+      'help' => 'Print schema information and whether the database is empty (defaults to target). Use --info-schema-role to select source/target',
+      'boolean' => true
+    ]);
+    $parser->addOption('info-schema-role', [
+      'help' => 'When using --info-schema, which database to inspect: source or target (default: target)'
+    ]);
+    $parser->addOption('login-identifier-copy', [
+      'help' => __d('command', 'tm.login-identifier-copy'),
+      'boolean' => true
+    ]);
 
-      $parser->setEpilog(__d('command', 'tm.epilog'));
+    $parser->addOption('login-identifier-type', [
+      'help' => __d('command', 'tm.login-identifier-type')
+    ]);
 
-      return $parser;
+    // Health report option (Org Identities readiness)
+    $parser->addOption('orgidentities-health', [
+      'help' => 'Run Org Identities health check (eligibility/exclusion breakdown) and exit',
+      'boolean' => true
+    ]);
+    // Health report option (Groups naming rule readiness)
+    $parser->addOption('groups-health', [
+      'help' => 'Run Groups health check (AR-Group-9: invalid Standard names) and exit',
+      'boolean' => true
+    ]);
+    // Optional: replace colons in Standard group names during migration (opt-in, off by default)
+    $parser->addOption('groups-colon-replacement', [
+      'help' => 'If set, replace ":" with this value in Standard group names during migration. WARNING: name "CO" remains invalid and is not auto-renamed.'
+    ]);
+    // Convenience flag for using a literal dash as replacement
+    $parser->addOption('groups-colon-replacement-dash', [
+      'help' => 'Use "-" as the replacement for ":" in Standard group names (shorthand when passing a lone "-" is problematic)',
+      'boolean' => true
+    ]);
+
+
+
+    $parser->setEpilog(__d('command', 'tm.epilog'));
+
+    return $parser;
   }
 
   /**
@@ -209,6 +226,10 @@ class TransmogrifyCommand extends BaseCommand {
       OrgIdentitiesHealth::run($this->inconn, $this->io);
       return BaseCommand::CODE_SUCCESS;
     }
+    if ($this->args->getOption('groups-health')) {
+      GroupsHealth::run($this->inconn, $this->io);
+      return BaseCommand::CODE_SUCCESS;
+    }
 
     // Load tables configuration (from JSON) and extend it with schema data
     $this->loadTablesConfig();
@@ -237,7 +258,13 @@ class TransmogrifyCommand extends BaseCommand {
     // Register the current version for future upgrade purposes
     $this->metaTable = TableRegistry::getTableLocator()->get('Meta');
     $this->metaTable->setUpgradeVersion();
-    
+
+    // Track remaining selected tables (if any) so we can exit early when done
+    $pendingSelected = [];
+    if (!empty($selected)) {
+      $pendingSelected = array_fill_keys($selected, true);
+    }
+
     foreach(array_keys($this->tables) as $t) {
       $modeltableEmpty = true;
       $notSelected = false;
@@ -283,7 +310,7 @@ class TransmogrifyCommand extends BaseCommand {
         $modeltableEmpty = false;
         $io->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
       }
-      
+
       // Step 7: Get total count of source records for progress tracking
       $qualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
 
@@ -383,6 +410,15 @@ class TransmogrifyCommand extends BaseCommand {
         $this->runPostTableHook($t);
       }
 
+      // If user selected a subset, exit as soon as all selected tables are processed
+      if (!empty($pendingSelected) && isset($pendingSelected[$t])) {
+        unset($pendingSelected[$t]);
+        if (empty($pendingSelected)) {
+          $io->info('All selected tables have been processed. Exiting.');
+          return BaseCommand::CODE_SUCCESS;
+        }
+      }
+
       // Prompt for confirmation before processing table
       $tables = array_keys($this->tables);
       $currentIndex = array_search($t, $tables);
@@ -397,7 +433,7 @@ class TransmogrifyCommand extends BaseCommand {
 
     return BaseCommand::CODE_SUCCESS;
   }
-  
+
 
   /**
    * Validate incompatible/invalid "info" related options.
