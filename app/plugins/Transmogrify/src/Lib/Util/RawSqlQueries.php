@@ -192,6 +192,19 @@ class RawSqlQueries {
     return RawSqlQueries::ROLE_SQL_SELECT;
   }
 
+
+  /**
+   * Builds SQL query to select Multiple Value Element Attributes (MVEAs) for valid org identities
+   *
+   * @param string $tableName Name of the database table containing MVEAs
+   * @param bool $isMySQL Whether the target database is MySQL (true) or PostgreSQL (false)
+   * @return string SQL query string to select MVEA rows that are linked to valid org identities
+   * @since  COmanage Registry v5.2.0
+   */
+  public static function mveaSqlSelect(string $tableName, bool $isMySQL): string {
+    return str_replace('{table}', $tableName, RawSqlQueries::MVEA_SQL_SELECT);
+  }
+
   /**
    * Return SQL used to select Organization Identities from inbound database.
    *
@@ -632,4 +645,39 @@ class RawSqlQueries {
         FROM cm_co_groups
       ORDER BY reason;
     SQL;
+
+
+  /**
+   * SQL template for selecting Multiple Value Element Attributes (MVEAs) that are linked to valid org identities
+   * Filters records to only include those with:
+   * - Valid person or org identity references
+   * - Org identities that have valid non-historical links to people
+   *
+   * @since  COmanage Registry v5.2.0
+   */
+  final const MVEA_SQL_SELECT = <<<SQL
+    SELECT *
+    FROM {table} AS n
+    WHERE
+      (n.co_person_id IS NOT NULL OR n.org_identity_id IS NOT NULL)
+      AND (
+        n.org_identity_id IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM cm_org_identities AS oi
+          WHERE oi.id = n.org_identity_id
+            AND EXISTS (
+              SELECT 1
+              FROM cm_co_org_identity_links AS coil
+              JOIN cm_co_people AS p
+                ON p.id = coil.co_person_id
+              WHERE coil.org_identity_id = oi.id
+                AND coil.co_org_identity_link_id IS NULL
+                AND coil.co_person_id IS NOT NULL
+            )
+        )
+      )
+    ORDER BY n.id;
+  SQL;
+
 }

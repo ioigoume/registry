@@ -188,6 +188,7 @@
         "source": "cm_names",
         "displayField": "id",
         "booleans": ["primary_name"],
+        "sqlSelect": "mveaSqlSelect",
         "fieldMap": {
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id",
@@ -195,33 +196,11 @@
             "type": null
         }
     },
-    "ad_hoc_attributes": {
-        "source": "cm_ad_hoc_attributes",
-        "displayField": "id",
-        "fieldMap": {
-            "co_person_role_id": "person_role_id",
-            "org_identity_id": "external_identity_id",
-            "co_department_id": null,
-            "organization_id": null
-        },
-        "postTable": "migrateExtendedAttributesToAdHocAttributes"
-    },
-    "addresses": {
-        "source": "cm_addresses",
-        "displayField": "id",
-        "fieldMap": {
-            "co_person_role_id": "person_role_id",
-            "org_identity_id": "external_identity_id",
-            "type_id": "&mapAddressType",
-            "type": null,
-            "co_department_id": null,
-            "organization_id": null
-        }
-    },
     "email_addresses": {
         "source": "cm_email_addresses",
         "displayField": "id",
         "booleans": ["verified"],
+        "sqlSelect": "mveaSqlSelect",
         "fieldMap": {
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id",
@@ -235,6 +214,7 @@
         "source": "cm_identifiers",
         "displayField": "id",
         "booleans": ["login"],
+        "sqlSelect": "mveaSqlSelect",
         "fieldMap": {
             "co_group_id": "group_id",
             "co_person_id": "person_id",
@@ -247,25 +227,52 @@
         },
         "preRow": "mapLoginIdentifiers"
     },
-    "telephone_numbers": {
-        "source": "cm_telephone_numbers",
+    "urls": {
+        "source": "cm_urls",
         "displayField": "id",
+        "sqlSelect": "mveaSqlSelect",
         "fieldMap": {
-            "co_person_role_id": "person_role_id",
+            "co_person_id": "person_id",
             "org_identity_id": "external_identity_id",
-            "type_id": "&mapTelephoneType",
+            "type_id": "&mapUrlType",
             "type": null,
             "co_department_id": null,
             "organization_id": null
         }
     },
-    "urls": {
-        "source": "cm_urls",
+    "ad_hoc_attributes": {
+        "source": "cm_ad_hoc_attributes",
         "displayField": "id",
+        "sqlSelect": "mveaSqlSelect",
         "fieldMap": {
-            "co_person_id": "person_id",
+            "co_person_role_id": "person_role_id",
             "org_identity_id": "external_identity_id",
-            "type_id": "&mapUrlType",
+            "co_department_id": null,
+            "organization_id": null
+        },
+        "postTable": "migrateExtendedAttributesToAdHocAttributes"
+    },
+    "addresses": {
+        "source": "cm_addresses",
+        "displayField": "id",
+        "sqlSelect": "mveaSqlSelect",
+        "fieldMap": {
+            "co_person_role_id": "person_role_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapAddressType",
+            "type": null,
+            "co_department_id": null,
+            "organization_id": null
+        }
+    },
+    "telephone_numbers": {
+        "source": "cm_telephone_numbers",
+        "displayField": "id",
+        "sqlSelect": "mveaSqlSelect",
+        "fieldMap": {
+            "co_person_role_id": "person_role_id",
+            "org_identity_id": "external_identity_id",
+            "type_id": "&mapTelephoneType",
             "type": null,
             "co_department_id": null,
             "organization_id": null

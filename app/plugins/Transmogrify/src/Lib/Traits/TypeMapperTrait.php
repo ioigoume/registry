@@ -30,6 +30,7 @@ declare(strict_types = 1);
 namespace Transmogrify\Lib\Traits;
 
 use Doctrine\DBAL\Exception;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Transmogrify\Lib\Util\RawSqlQueries;
 use Cake\Utility\Inflector;
 use Transmogrify\Lib\Traits\CacheTrait;
@@ -71,10 +72,10 @@ trait TypeMapperTrait
    * Map address type to corresponding type ID
    *
    * @param array $row Row data containing address type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapAddressType(array $row): int
+  protected function mapAddressType(array $row): ?int
   {
     return $this->mapType($row, 'Addresses.type', $this->findCoId($row));
   }
@@ -101,10 +102,10 @@ trait TypeMapperTrait
    * Map email type to corresponding type ID
    *
    * @param array $row Row data containing email type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapEmailType(array $row): int
+  protected function mapEmailType(array $row): ?int
   {
     return $this->mapType($row, 'EmailAddresses.type', $this->findCoId($row));
   }
@@ -136,22 +137,84 @@ trait TypeMapperTrait
    * Map identifier type to corresponding type ID
    *
    * @param array $row Row data containing identifier type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapIdentifierType(array $row): int
+  protected function mapIdentifierType(array $row): ?int
   {
     return $this->mapType($row, 'Identifiers.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map login identifiers, in accordance with the configuration.
+   *
+   * @since  COmanage Registry v5.0.0
+   * @param  array $origRow Row of table data (original data)
+   * @param  array $row     Row of table data (post fixes)
+   * @throws \InvalidArgumentException
+   */
+  protected function mapLoginIdentifiers(array $origRow, array &$row): void {
+    // There might be multiple reasons to copy the row, but we only want to
+    // copy it once.
+    $copyRow = false;
+
+    if(!empty($origRow['org_identity_id'])) {
+      if($this->args->getOption('login-identifier-copy')
+        && $origRow['login']) {
+        $copyRow = true;
+      }
+
+      // Note the argument here is the old v4 string (eg "eppn") and not the
+      // PE foreign key
+      if($this->args->getOption('login-identifier-type')
+        && $origRow['type'] == $this->args->getOption('login-identifier-type')) {
+        $copyRow = true;
+      }
+
+      // Identifiers attached to External Identities do not have login flags in PE
+      $row['login'] = false;
+    }
+
+    if($copyRow) {
+      // Find the Person ID associated with this External Identity ID
+
+      if(!empty($this->cache['external_identities']['id'][ $origRow['org_identity_id'] ]['person_id'])) {
+        // Insert a new row attached to the Person, leave the original record
+        // (ie: $row) untouched
+
+        $copiedRow = [
+          'person_id'   => $this->map_org_identity_co_person_id(['id' => $origRow['org_identity_id']]),
+          'identifier'  => $origRow['identifier'],
+          'type_id'     => $this->map_identifier_type($origRow),
+          'status'      => $origRow['status'],
+          'login'       => true,
+          'created'     => $origRow['created'],
+          'modified'    => $origRow['modified']
+        ];
+
+        // Set up changelog and fix booleans
+        $this->fixChangelog('identifiers', $copiedRow, true);
+        $this->fixBooleans('identifiers', $copiedRow);
+
+        try {
+          $tableName = 'identifiers';
+          $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
+          $this->outconn->insert($qualifiedTableName, $copiedRow);
+        } catch (UniqueConstraintViolationException $e) {
+          $this->io->warning("record already exists: " . print_r($copiedRow, true));
+        }
+      }
+    }
   }
 
   /**
    * Map name type to corresponding type ID
    *
    * @param array $row Row data containing name type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapNameType(array $row): int
+  protected function mapNameType(array $row): ?int
   {
     return $this->mapType($row, 'Names.type', $this->findCoId($row));
   }
@@ -207,7 +270,7 @@ trait TypeMapperTrait
       $this->cache['org_identities']['co_people'] = [];
 
       // Build cache on first use
-      $this->io->info('Populating org identity map...');
+      $this->io->verbose('Populating org identity map...');
 
       $tableName = 'cm_co_org_identity_links';
       $changelogFK = 'co_org_identity_link_id';
@@ -249,7 +312,6 @@ trait TypeMapperTrait
     }
 
     if (!empty($this->cache['org_identities']['co_people'][$rowId])) {
-      // XXX OrgIdentities with no org identity link are not supported in v5
       // Return the record with the highest revision number
       $revisions = $this->cache['org_identities']['co_people'][$rowId];
       $rev = max(array_keys($revisions));
@@ -277,10 +339,10 @@ trait TypeMapperTrait
    * Map telephone type to corresponding type ID
    *
    * @param array $row Row data containing telephone type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapTelephoneType(array $row): int
+  protected function mapTelephoneType(array $row): ?int
   {
     return $this->mapType($row, 'TelephoneNumbers.type', $this->findCoId($row));
   }
@@ -323,10 +385,10 @@ trait TypeMapperTrait
    * Map URL type to corresponding type ID
    *
    * @param array $row Row data containing URL type
-   * @return int       Mapped type ID
+   * @return int|null       Mapped type ID
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapUrlType(array $row): int
+  protected function mapUrlType(array $row): ?int
   {
     return $this->mapType($row, 'Urls.type', $this->findCoId($row));
   }

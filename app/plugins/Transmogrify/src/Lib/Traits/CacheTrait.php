@@ -116,7 +116,11 @@ trait CacheTrait
       return $coId;
     }
 
-    throw new \InvalidArgumentException('CO not found for record');
+    // For the multiple value attributes we are going to get a lot of misses
+    // because we only move one org identity and only the latest one. No revisions.
+    // Which means that all the values that belong to deleted org identities are going
+    // to be misses.
+    throw new \InvalidArgumentException("CO not found for record");
   }
 
   /**
