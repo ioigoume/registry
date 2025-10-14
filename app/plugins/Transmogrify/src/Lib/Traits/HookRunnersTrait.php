@@ -124,6 +124,34 @@ trait HookRunnersTrait {
       throw new \RuntimeException("Unknown sqlSelect hook: $method");
     }
     $this->io->verbose('Running SQL select hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+
+    // Special handling for MVEA-style selects: derive FK columns from fieldMap keys dynamically
+    if ($method === 'mveaSqlSelect') {
+      // Known FK candidates we care about for MVEA presence checks
+      $fkCandidates = [
+        'co_person_id',
+        'co_person_role_id',
+        'org_identity_id',
+        'co_group_id',
+        'co_department_id',
+        'co_provisioning_target_id',
+        'organization_id'
+      ];
+      $fieldMap = $this->tables[$table]['fieldMap'] ?? [];
+      $presentFks = array_values(array_intersect($fkCandidates, array_keys($fieldMap)));
+
+      // Fallback to names-like FKs if nothing matched (defensive)
+      if (empty($presentFks)) {
+        $presentFks = ['co_person_id', 'org_identity_id'];
+      }
+
+      return RawSqlQueries::mveaSqlSelect(
+        $qualifiedTableName,
+        $this->inconn->isMySQL(),
+        $presentFks
+      );
+    }
+
     return RawSqlQueries::{$method}($qualifiedTableName, $this->inconn->isMySQL());
   }
 }

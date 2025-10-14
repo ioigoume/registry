@@ -104,10 +104,16 @@ trait CacheTrait
 
       isset($row['group_id']) => $this->getCoIdFromGroupId((int)$row['group_id']),
 
-      // Legacy/preRow: org_identity_id follows the same External Identity path
+      isset($row['person_role_id']) => $this->getCoIdFromPersonRoleId((int)$row['person_role_id']),
+
+      // Legacy/preRow
       isset($row['org_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['org_identity_id']),
 
       isset($row['co_person_id']) => $this->getCoIdFromPersonId((int)$row['co_person_id']),
+
+      isset($row['co_group_id']) => $this->getCoIdFromGroupId((int)$row['co_group_id']),
+
+      isset($row['co_person_role_id']) => $this->getCoIdFromPersonRoleId((int)$row['co_person_role_id']),
 
       default => null,
     };
@@ -173,5 +179,22 @@ trait CacheTrait
   {
     $personId = $this->getPersonIdFromExternalIdentity($externalIdentityId);
     return $personId !== null ? $this->getCoIdFromPersonId($personId) : null;
+  }
+
+
+  /**
+   * Resolve a CO ID from a Person Role ID via cache.
+   *
+   * @param int $personRoleId Person Role ID to lookup
+   * @return int|null CO ID if found, null otherwise
+   * @since COmanage Registry v5.2.0
+   */
+  private function getCoIdFromPersonRoleId(int $personRoleId): ?int
+  {
+    if (isset($this->cache['person_roles']['id'][$personRoleId]['person_id'])) {
+      $peronId = (int)$this->cache['person_roles']['id'][$personRoleId]['person_id'];
+      return $this->getCoIdFromPersonId($peronId);
+    }
+    return null;
   }
 }

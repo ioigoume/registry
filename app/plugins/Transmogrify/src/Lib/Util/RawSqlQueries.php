@@ -201,8 +201,87 @@ class RawSqlQueries {
    * @return string SQL query string to select MVEA rows that are linked to valid org identities
    * @since  COmanage Registry v5.2.0
    */
-  public static function mveaSqlSelect(string $tableName, bool $isMySQL): string {
-    return str_replace('{table}', $tableName, RawSqlQueries::MVEA_SQL_SELECT);
+  public static function mveaSqlSelect(string $tableName, bool $isMySQL, array $fkColumns = []): string {
+    // Defaults to co_person_id and org_identity_id
+    if (empty($fkColumns)) {
+      $fkColumns = ['co_person_id', 'org_identity_id'];
+    }
+
+    // XXX Unsupported FKs for now (until their models are implemented)
+    //     co_department_id, co_provisioning_target_id, organization_id
+    $unsupportedFks = [
+      'co_department_id',
+      'co_provisioning_target_id',
+      'organization_id'
+    ];
+
+    // In full mode, treat all as supported; otherwise split into supported/unsupported
+    if (false /* $fullMode */) {
+      $supportedInUse   = array_values($fkColumns);
+      $unsupportedInUse = [];
+    } else {
+      // Split provided FKs into supported (for OR non-null) and unsupported (must be NULL)
+      $supportedInUse   = array_values(array_diff($fkColumns, $unsupportedFks));
+      $unsupportedInUse = array_values(array_intersect($fkColumns, $unsupportedFks));
+    }
+
+    // Require at least one SUPPORTED FK is not NULL (unsupported FKs are excluded from this OR)
+    $nonnullClauses = array_map(
+      fn(string $c) => 'n.' . $c . ' IS NOT NULL',
+      $supportedInUse
+    );
+    // Keep SQL valid even if no supported FKs present
+    $nonnullAny = empty($nonnullClauses) ? '1=1' : '(' . implode(' OR ', $nonnullClauses) . ')';
+
+    // Unsupported FKs (that are present) must be NULL (AND clause)
+    $unsupportedNullClause = '';
+    if (!empty($unsupportedInUse)) {
+      $unsupportedNullClause = 'AND ' . implode(
+          ' AND ',
+          array_map(fn(string $c) => "n.$c IS NULL", $unsupportedInUse)
+        );
+    }
+
+    // If org_identity_id is one of the FKs, apply the org identity validity EXISTS
+    $orgIdCheck = '';
+    if (in_array('org_identity_id', $fkColumns, true)) {
+      // If we decide to enable the soft delete we need to take into account
+      // the type of database
+      // - (p.deleted IS NULL OR p.deleted = false) on PostgreSQL
+      // - (p.deleted IS NULL OR p.deleted = 0) on MySQL
+      $orgIdCheck = <<<SQL
+        AND (
+          n.org_identity_id IS NULL
+          OR EXISTS (
+            SELECT 1
+            FROM cm_org_identities AS oi
+            WHERE oi.id = n.org_identity_id
+              AND EXISTS (
+                SELECT 1
+                FROM cm_co_org_identity_links AS coil
+                JOIN cm_co_people AS p
+                  ON p.id = coil.co_person_id
+                WHERE coil.org_identity_id = oi.id
+                  AND coil.co_org_identity_link_id IS NULL
+                  AND coil.co_person_id IS NOT NULL
+                -- AND (p.deleted IS NULL OR p.deleted = false) -- include if you need soft-delete exclusion
+              )
+          )
+        )
+      SQL;
+    }
+
+    $mveaSqlSelect = <<<SQL
+      SELECT *
+      FROM {table} AS n
+      WHERE
+        $nonnullAny
+        $orgIdCheck
+        $unsupportedNullClause
+      ORDER BY n.id;
+    SQL;
+
+    return str_replace('{table}', $tableName, $mveaSqlSelect);
   }
 
   /**
@@ -246,7 +325,7 @@ class RawSqlQueries {
    * MySQL template for recursive CTE query to select COU records ordered by generation
    * Uses GROUP_CONCAT for string aggregation
    */
-  final const COU_SQL_SELECT_TEMPLATE_MYSQL = <<<MYSQL
+  final const COU_SQL_SELECT_TEMPLATE_MYSQL = <<<SQL
     WITH RECURSIVE generation AS (
           SELECT
             id,
@@ -305,7 +384,7 @@ class RawSqlQueries {
     FROM generation
     GROUP BY id
     ORDER BY MAX(generation_number) ASC;
-    MYSQL;
+    SQL;
 
   /**
    * PostgreSQL template for recursive CTE query to select COU records ordered by generation

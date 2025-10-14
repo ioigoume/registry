@@ -267,14 +267,21 @@ class TransmogrifyCommand extends BaseCommand {
     }
 
     foreach(array_keys($this->tables) as $t) {
+      // Initializations per table migration
       $modeltableEmpty = true;
       $notSelected = false;
-
+      $inboundQualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
+      $outboundQualifiedTableName = $this->outconn->qualifyTableName($t);
+      $Model = TableRegistry::getTableLocator()->get($t);
 
       $io->info(message: sprintf("Transmogrifying table %s(%s)", Inflector::classify($t), $t));
 
 
-      // Step 1: Check if source table exists and warn if not present
+      /*
+       *  Run checks before processing the table
+       **/
+
+      // Check if source table exists and warn if not present
       if(!empty($this->tables[$t]['source'])) {
         $src = $this->tables[$t]['source'];
         if (!$this->tableExists($src)) {
@@ -282,15 +289,33 @@ class TransmogrifyCommand extends BaseCommand {
           continue;
         }
       }
-      // Step 2: Skip tables not in selected subset if specified
-      // We will print a warning and we will parse all the tables because we need to construct the cache.
+
+      // Skip a table if already contains data
+      if($Model->find()->count() > 0) {
+        $modeltableEmpty = false;
+        $io->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
+      }
+
+      // Skip tables not in the selected subset if specified
+      // We will print a warning, and we will parse all the tables because we need to construct the cache.
       // Nevertheless, we will not allow any database processing
-      if (!empty($selected) && !in_array($t, $selected)) {
+      if (
+        !empty($selected)
+        && !in_array($t, $selected)
+      ) {
         $notSelected = true;
         $io->warning("Skipping Transmogrification. Table ($t) is not in the selected subset.");
       }
 
-      // Step 3: Configure sequence ID for the target table
+      // Mark the table as skipped if it is not empty and not selected
+      $this->cache['skipInsert'][$outboundQualifiedTableName] = (!$modeltableEmpty && $notSelected);
+
+      /*
+       * End of checks
+       */
+
+
+      // Configure sequence ID for the target table
       if(!RawSqlQueries::setSequenceId(
         $this->inconn,
         $this->outconn,
@@ -302,24 +327,18 @@ class TransmogrifyCommand extends BaseCommand {
         return BaseCommand::CODE_ERROR;
       }
 
-      // Step 5: Execute any pre-processing hooks for the current table
+      // Execute any pre-processing hooks for the current table
       $this->runPreTableHook($t);
-
-      // Step 6: Skip if target table already contains data
-      $Model = TableRegistry::getTableLocator()->get($t);
-      if($Model->find()->count() > 0) {
-        $modeltableEmpty = false;
-        $io->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
-      }
-
-      // Step 7: Get total count of source records for progress tracking
-      $qualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
 
       // Step 8: Build and execute query to fetch all source records
       $insql = match(true) {
-        !empty($this->tables[$t]['sqlSelect']) => $this->runSqlSelectHook($t, $qualifiedTableName),
-        default => RawSqlQueries::buildSelectAllOrderedById($qualifiedTableName)
+        !empty($this->tables[$t]['sqlSelect']) => $this->runSqlSelectHook($t, $inboundQualifiedTableName),
+        default => RawSqlQueries::buildSelectAllOrderedById($inboundQualifiedTableName)
       };
+
+      // Verbose message to show the SQL query being executed
+      $io->verbose(sprintf('[Inbound SQL] Table=%s | %s', $t, $insql));
+      // Fetch the inbound data.
       $stmt = $this->inconn->executeQuery($insql);
 
       $progress = new CommandLinePrinter($io, 'green', 50, true);
@@ -328,7 +347,7 @@ class TransmogrifyCommand extends BaseCommand {
         $countSql = RawSqlQueries::buildCountFromSelect($insql);
         $count = (int)$this->inconn->fetchOne($countSql);
       } else {
-        $count = (int)$this->inconn->fetchOne(RawSqlQueries::buildCountAll($qualifiedTableName));
+        $count = (int)$this->inconn->fetchOne(RawSqlQueries::buildCountAll($inboundQualifiedTableName));
       }
       $progress->start($count);
       $tally = 0;
@@ -341,10 +360,12 @@ class TransmogrifyCommand extends BaseCommand {
         }
 
         try {
-          // Step 1: Create a copy of the original row data to preserve it for post-processing
+          // Create a copy of the original row data to preserve it for post-processing
           $origRow = $row;
 
-          // Step 2: Execute any pre-processing hooks to transform or validate the row data
+          // Execute any pre-processing hooks to transform or validate the row data
+          // TODO: if i need to skip the insert i want something shared. I can add this in the cache
+          //       and then skip insert from everywhere.
           $this->runPreRowHook($t, $origRow, $row);
 
           // Step 3: Set changelog defaults (created/modified timestamps, user IDs)
@@ -355,24 +376,22 @@ class TransmogrifyCommand extends BaseCommand {
             isset($this->tables[$t]['addChangelog']) && $this->tables[$t]['addChangelog']
           );
 
-          // Step 4: Convert boolean values to database-compatible format
+          // Convert boolean values to database-compatible format
           $this->normalizeBooleanFieldsForDb($t, $row);
 
-          // Step 5: Map old field names to new schema field names
+          // Map old field names to new schema field names
           $this->mapLegacyFieldNames($t, $row);
 
-          // Step 6: Insert the transformed row into the target database
-          $qualifiedTableName = $this->outconn->qualifyTableName($t);
-
-          if($modeltableEmpty && !$notSelected) {
-            $fkQualifiedTableName = StringUtilities::classNameToForeignKey($qualifiedTableName);
+          // Insert the transformed row into the target database
+          if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
+            $fkOutboundQualifiedTableName = StringUtilities::classNameToForeignKey($outboundQualifiedTableName);
             if (
               isset($this->cache['rejected'])
-              && !empty($this->cache['rejected'][$qualifiedTableName][$row[$fkQualifiedTableName]])
+              && !empty($this->cache['rejected'][$outboundQualifiedTableName][$row[$fkOutboundQualifiedTableName]])
             ) {
               // This row will be rejected because it references a parent record that does not exist.
               // The parent record has been rejected before, so we can't insert this record.
-              $this->cache['rejected'][$qualifiedTableName][$row['id']] = $row;
+              $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
               $io->warning(sprintf(
                 'Skipping record %d in table %s - parent record does not exist',
                 $row['id'] ?? 0,
@@ -380,12 +399,12 @@ class TransmogrifyCommand extends BaseCommand {
               ));
               continue;
             }
-            $this->outconn->insert($qualifiedTableName, $row);
-            // Step 8: Execute any post-processing hooks after successful insertion
+            $this->outconn->insert($outboundQualifiedTableName, $row);
+            // Execute any post-processing hooks after successful insertion
             $this->runPostRowHook($t, $origRow, $row);
           }
 
-          // Step 7: Store row data in cache for potential later use
+          // Store row data in cache for potential later use
           $this->cacheResults($t, $row);
         } catch(ForeignKeyConstraintViolationException $e) {
           // A foreign key associated with this record did not load, so we can't
@@ -417,12 +436,13 @@ class TransmogrifyCommand extends BaseCommand {
       }
 
       $progress->finish();
-      // Step 10: Output final warning and error counts for the table
+      // Output final warning and error counts for the table
       $io->warning(sprintf('Warnings: %d', $warns));
       $io->error(sprintf('Errors: %d', $err));
 
-      // Step 11: Execute any post-processing hooks for the table
-      if ($modeltableEmpty && !$notSelected) {
+      // Execute any post-processing hooks for the table
+      if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
+        $io->info('Running post-table hook for ' . $t);
         $this->runPostTableHook($t);
       }
 
