@@ -31,6 +31,7 @@ namespace Transmogrify\Command;
 
 use App\Lib\Traits\LabeledLogTrait;
 use App\Lib\Util\DBALConnection;
+use App\Lib\Util\StringUtilities;
 use App\Model\Table\MetaTable;
 use App\Service\ConfigLoaderService;
 use App\Service\DbInfoService;
@@ -364,6 +365,21 @@ class TransmogrifyCommand extends BaseCommand {
           $qualifiedTableName = $this->outconn->qualifyTableName($t);
 
           if($modeltableEmpty && !$notSelected) {
+            $fkQualifiedTableName = StringUtilities::classNameToForeignKey($qualifiedTableName);
+            if (
+              isset($this->cache['rejected'])
+              && !empty($this->cache['rejected'][$qualifiedTableName][$row[$fkQualifiedTableName]])
+            ) {
+              // This row will be rejected because it references a parent record that does not exist.
+              // The parent record has been rejected before, so we can't insert this record.
+              $this->cache['rejected'][$qualifiedTableName][$row['id']] = $row;
+              $io->warning(sprintf(
+                'Skipping record %d in table %s - parent record does not exist',
+                $row['id'] ?? 0,
+                $t
+              ));
+              continue;
+            }
             $this->outconn->insert($qualifiedTableName, $row);
             // Step 8: Execute any post-processing hooks after successful insertion
             $this->runPostRowHook($t, $origRow, $row);

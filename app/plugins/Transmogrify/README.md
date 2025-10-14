@@ -206,8 +206,14 @@ Optional remediation helper (opt‑in): colon replacement
 - By default, Transmogrify does not change group names and will error on invalid Standard names.
 - You can opt in to replace “:” in Standard group names with a safer character or string during migration. The special name “CO” remains invalid and is not auto‑renamed.
 
-Example (replace ":" with "-"):
+Example (replace ":" with "-"), shorthand when passing a lone "-" is problematic:
 
 ```bash
-bin/cake transmogrify --groups-colon-replacement '-'
+bin/cake transmogrify --groups-colon-replacement-dash
+```
+
+For every other character, use the full option:
+
+```bash
+bin/cake transmogrify --groups-colon-replacement '@'
 ```

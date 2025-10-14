@@ -103,6 +103,7 @@ trait RowTransformationTrait
     //     in invalid membership
     // (3) Otherwise just return so the Membership gets created
 
+    $tableName = 'group_members';
     if($origRow['owner'] && !$origRow['deleted'] && !$origRow['co_group_member_id']) {
       // Create a membership in the appropriate owners group, but not
       // on changelog entries
@@ -119,7 +120,6 @@ trait RowTransformationTrait
           'actor_identifier' => $origRow['actor_identifier']
         ];
 
-        $tableName = 'group_members';
         $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
         $this->outconn->insert($qualifiedTableName, $ownerRow);
       } else {
@@ -128,6 +128,8 @@ trait RowTransformationTrait
     }
 
     if(!$row['member'] && !$row['owner']) {
+      // we are caching the rejected rows so we can reject the rows that reference them as well.
+      $this->cache['rejected'][$tableName][$row['id']] = $row;
       throw new \InvalidArgumentException('member not set on GroupMember');
     }
   }

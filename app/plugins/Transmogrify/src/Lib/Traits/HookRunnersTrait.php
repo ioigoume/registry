@@ -44,7 +44,7 @@ trait HookRunnersTrait {
       throw new \RuntimeException("Unknown preTable hook: $method");
     }
 
-    $this->io->info('Running pre-table hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+    $this->io->verbose('Running pre-table hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
     $this->{$method}();
   }
 
@@ -62,7 +62,7 @@ trait HookRunnersTrait {
     if(!method_exists($this, $method)) {
       throw new \RuntimeException("Unknown postTable hook: $method");
     }
-    $this->io->info('Running post-table hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+    $this->io->verbose('Running post-table hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
     $this->{$method}();
   }
 
@@ -82,7 +82,7 @@ trait HookRunnersTrait {
     if(!method_exists($this, $method)) {
       throw new \RuntimeException("Unknown preRow hook: $method");
     }
-    $this->io->info('Running pre-row hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+    $this->io->verbose('Running pre-row hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
     $this->{$method}($origRow, $row);
   }
 
@@ -102,7 +102,7 @@ trait HookRunnersTrait {
     if(!method_exists($this, $method)) {
       throw new \RuntimeException("Unknown postRow hook: $method");
     }
-    $this->io->info('Running post-row hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+    $this->io->verbose('Running post-row hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
     $this->{$method}($origRow, $row);
   }
 
@@ -123,7 +123,7 @@ trait HookRunnersTrait {
     if(!method_exists(RawSqlQueries::class, $method)) {
       throw new \RuntimeException("Unknown sqlSelect hook: $method");
     }
-    $this->io->info('Running SQL select hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
+    $this->io->verbose('Running SQL select hook: ' . ucfirst(preg_replace('/([A-Z])/', ' $1', $method)));
     return RawSqlQueries::{$method}($qualifiedTableName, $this->inconn->isMySQL());
   }
 }
