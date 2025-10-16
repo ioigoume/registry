@@ -341,6 +341,9 @@ class TransmogrifyCommand extends BaseCommand {
       // Fetch the inbound data.
       $stmt = $this->inconn->executeQuery($insql);
 
+      /*
+       * PROGRESS STARTING
+       **/
       $progress = new CommandLinePrinter($io, 'green', 50, true);
       // If a custom SELECT is used, count the exact result set; otherwise count the whole table
       if (!empty($this->tables[$t]['sqlSelect'])) {
@@ -384,21 +387,11 @@ class TransmogrifyCommand extends BaseCommand {
 
           // Insert the transformed row into the target database
           if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
-            $fkOutboundQualifiedTableName = StringUtilities::classNameToForeignKey($outboundQualifiedTableName);
-            if (
-              isset($this->cache['rejected'])
-              && !empty($this->cache['rejected'][$outboundQualifiedTableName][$row[$fkOutboundQualifiedTableName]])
-            ) {
-              // This row will be rejected because it references a parent record that does not exist.
-              // The parent record has been rejected before, so we can't insert this record.
-              $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
-              $io->warning(sprintf(
-                'Skipping record %d in table %s - parent record does not exist',
-                $row['id'] ?? 0,
-                $t
-              ));
+            // Check if a parent record for this row was previously rejected; if so, skip this insert
+            if ($this->skipIfRejectedParent(currentTable: $t, row: $row, progress: $progress)) {
               continue;
             }
+
             $this->outconn->insert($outboundQualifiedTableName, $row);
             // Execute any post-processing hooks after successful insertion
             $this->runPostRowHook($t, $origRow, $row);
@@ -412,6 +405,7 @@ class TransmogrifyCommand extends BaseCommand {
           // did not load, perhaps because it was associated with an Org Identity
           // not linked to a CO Person that was not migrated.
           $warns++;
+          $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $progress->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
           $io->ask('Press <enter> to continue...');
         }
@@ -419,13 +413,14 @@ class TransmogrifyCommand extends BaseCommand {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $warns++;
+          $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $progress->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
           $io->ask('Press <enter> to continue...');
         }
         catch(\Exception $e) {
           $err++;
           $progress->error("$t record " . $row['id'] . ": " . $e->getMessage());
-          $io->ask('Press <enter> to continue...');
+          $progress->ask('Press <enter> to continue...');
         }
 
         $tally++;
@@ -436,6 +431,10 @@ class TransmogrifyCommand extends BaseCommand {
       }
 
       $progress->finish();
+      /**
+       * FINISH PROGRESS
+       */
+
       // Output final warning and error counts for the table
       $io->warning(sprintf('Warnings: %d', $warns));
       $io->error(sprintf('Errors: %d', $err));
@@ -640,5 +639,89 @@ class TransmogrifyCommand extends BaseCommand {
     $dbSchemaManager = $this->inconn->createSchemaManager();
     $tableList = $dbSchemaManager->listTableNames();
     return in_array($tableName, $tableList);
+  }
+
+  /**
+   * Check whether this row references a rejected record and, if so, mark it rejected and warn.
+   * This preserves the original self-reference check and adds a generic parent-table check.
+   *
+   * Self-reference (original semantics):
+   *   if (cache['rejected'][qualifiedCurrentTable][row[singular(currentTable)_id]]) then skip
+   *
+   * Cross-table parent:
+   *   find a *_id in the row that corresponds to a known target table (eg, job_id -> jobs),
+   *   then if (cache['rejected'][qualifiedParentTable][row[parent_fk]]) skip.
+   *
+   * @param string              $currentTable Logical target table name (eg, 'job_history_records')
+   * @param array               $row          Row to insert
+   * @param \Transmogrify\Lib\Util\CommandLinePrinter $progress Progress printer for warnings
+   * @return bool                             True if the row should be skipped, false otherwise
+   */
+  private function skipIfRejectedParent(string $currentTable, array $row, \Transmogrify\Lib\Util\CommandLinePrinter $progress): bool
+  {
+    if (!isset($this->cache['rejected'])) {
+      return false;
+    }
+
+    // Compute qualified table names once
+    $qualifiedCurrent = $this->outconn->qualifyTableName($currentTable);
+
+    // 1) Self-reference check (preserves the original semantics)
+    //    With the original code, fkOutboundQualifiedTableName was derived from the table,
+    //    effectively matching "<singular(currentTable)>_id".
+    $selfFk = StringUtilities::classNameToForeignKey($currentTable);
+    if (
+      isset($row[$selfFk]) &&
+      !empty($this->cache['rejected'][$qualifiedCurrent][$row[$selfFk]])
+    ) {
+      $childId = $row['id'] ?? null;
+      if ($childId !== null) {
+        $this->cache['rejected'][$qualifiedCurrent][$childId] = $row;
+      }
+      $progress->warn(sprintf(
+        'Skipping record %d in table %s - parent %s(%d) was rejected (self-reference)',
+        (int)($childId ?? 0),
+        $currentTable,
+        $currentTable,
+        (int)$row[$selfFk]
+      ));
+      return true;
+    }
+
+    // 2) Cross-table parents: check ALL candidate *_id columns
+    foreach ($row as $col => $val) {
+      if ($val === null) { continue; }
+      if (!is_string($col) || !str_ends_with($col, '_id')) { continue; }
+      if ($col === 'id' || str_ends_with($col, '_type_id')) { continue; }
+
+      $base = substr($col, 0, -3);
+      $candidate = Inflector::pluralize(Inflector::underscore($base));
+
+      // Skip self-table here (already handled)
+      if ($candidate === $currentTable) { continue; }
+
+      // Only check known target tables
+      if (!isset($this->tables[$candidate])) { continue; }
+
+      $qualifiedParent = $this->outconn->qualifyTableName($candidate);
+      $parentId = $val;
+
+      if (!empty($this->cache['rejected'][$qualifiedParent][$parentId])) {
+        $childId = $row['id'] ?? null;
+        if ($childId !== null) {
+          $this->cache['rejected'][$qualifiedCurrent][$childId] = $row;
+        }
+        $progress->warn(sprintf(
+          'Skipping record %d in table %s - parent %s(%d) was rejected',
+          (int)($childId ?? 0),
+          $currentTable,
+          $candidate,
+          (int)$parentId
+        ));
+        return true;
+      }
+    }
+
+    return false;
   }
 }

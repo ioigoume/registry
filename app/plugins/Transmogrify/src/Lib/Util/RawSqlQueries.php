@@ -181,6 +181,32 @@ class RawSqlQueries {
   }
 
   /**
+   * Select history records that are "current" (no changelog link) and whose
+   * org_identity_id is either NULL or refers to an included Org Identity
+   * (has a current link to a non-null co_person_id).
+   *
+   * @param string $tableName
+   * @param bool   $isMySQL Unused here; kept for consistent signature
+   * @return string
+   */
+  public static function historyRecordsSqlSelect(string $tableName, bool $isMySQL): string {
+    return str_replace('{table}', $tableName, RawSqlQueries::HISTORY_RECORDS_SQL_SELECT);
+  }
+
+  /**
+   * Select job history records that are "current" (no changelog link) and whose
+   * org_identity_id is either NULL or refers to an included Org Identity
+   * (has a current link to a non-null co_person_id).
+   *
+   * @param string $tableName
+   * @param bool   $isMySQL Unused here; kept for consistent signature
+   * @return string
+   */
+  public static function jobHistoryRecordsSqlSelect(string $tableName, bool $isMySQL): string {
+    return str_replace('{table}', $tableName, RawSqlQueries::HISTORY_RECORDS_SQL_SELECT);
+  }
+
+  /**
    * Return SQL used to select COUs from inbound database.
    *
    * @since  COmanage Registry v5.0.0
@@ -320,11 +346,6 @@ class RawSqlQueries {
   //
   // Unfortunately PostgreSQL and MySQL do not define the same aggregate functions so we need a unique
   // SQL template for each below.
-
-  /**
-   * MySQL template for recursive CTE query to select COU records ordered by generation
-   * Uses GROUP_CONCAT for string aggregation
-   */
   final const COU_SQL_SELECT_TEMPLATE_MYSQL = <<<SQL
     WITH RECURSIVE generation AS (
           SELECT
@@ -451,6 +472,32 @@ class RawSqlQueries {
     ORDER BY MAX(generation_number) ASC;
     SQL;
 
+
+  /**
+   * SQL template for selecting history records that are not changelog entries and have valid org identities
+   */
+  final const HISTORY_RECORDS_SQL_SELECT = <<<SQL
+      SELECT *
+      FROM {table} AS hr
+      WHERE
+        hr.org_identity_id IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM cm_org_identities AS oi
+          WHERE oi.id = hr.org_identity_id
+            AND EXISTS (
+              SELECT 1
+              FROM cm_co_org_identity_links AS coil
+              JOIN cm_co_people AS p
+                ON p.id = coil.co_person_id
+              WHERE coil.org_identity_id = oi.id
+                AND coil.co_org_identity_link_id IS NULL
+                AND coil.co_person_id IS NOT NULL
+            )
+        )
+      ORDER BY hr.id;
+    SQL;
+
   /**
    * SQL template for selecting organization identities that have at least one org identity link
    */
@@ -472,9 +519,9 @@ class RawSqlQueries {
     ORDER BY oi.id;
   SQL;
 
-
   /**
    * SQL template for selecting role records with affiliation defaulting to 'member'
+   * Uses recursive CTE to handle role history/changelog relationships
    */
   final const ROLE_SQL_SELECT = <<<SQL
     WITH RECURSIVE generation AS (
@@ -567,6 +614,7 @@ class RawSqlQueries {
 
   /**
    * SQL template for checking health of organization identities and related data
+   * Analyzes links between org identities and co_person records
    */
   final const ORGIDENTITIES_HEALTH_SQL_QUERY = <<<SQL
         -- Summary of Org Identity inclusion/exclusion based on non-historical links
@@ -724,39 +772,4 @@ class RawSqlQueries {
         FROM cm_co_groups
       ORDER BY reason;
     SQL;
-
-
-  /**
-   * SQL template for selecting Multiple Value Element Attributes (MVEAs) that are linked to valid org identities
-   * Filters records to only include those with:
-   * - Valid person or org identity references
-   * - Org identities that have valid non-historical links to people
-   *
-   * @since  COmanage Registry v5.2.0
-   */
-  final const MVEA_SQL_SELECT = <<<SQL
-    SELECT *
-    FROM {table} AS n
-    WHERE
-      (n.co_person_id IS NOT NULL OR n.org_identity_id IS NOT NULL)
-      AND (
-        n.org_identity_id IS NULL
-        OR EXISTS (
-          SELECT 1
-          FROM cm_org_identities AS oi
-          WHERE oi.id = n.org_identity_id
-            AND EXISTS (
-              SELECT 1
-              FROM cm_co_org_identity_links AS coil
-              JOIN cm_co_people AS p
-                ON p.id = coil.co_person_id
-              WHERE coil.org_identity_id = oi.id
-                AND coil.co_org_identity_link_id IS NULL
-                AND coil.co_person_id IS NOT NULL
-            )
-        )
-      )
-    ORDER BY n.id;
-  SQL;
-
 }

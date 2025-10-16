@@ -13,7 +13,10 @@ It is designed to be:
   - Source DB (used by Transmogrify) and target DB must both be reachable. Transmogrify initializes two Doctrine DBAL connections internally.
 - The default tables mapping file is at:
   - app/plugins/Transmogrify/config/schema/tables.json
-
+- Actions
+  - Finalize any pending Jobs. Jobs in Queued or  Progress state will be skipped.
+  - Restore extended type defaults
+  - Run the health checks.
 
 ## Command
 Invoke from your app root:

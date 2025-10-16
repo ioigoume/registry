@@ -101,6 +101,55 @@ class CommandLinePrinter
     $this->messageLines += substr_count($lines, "\n");
   }
 
+  /**
+   * Prompt the user for input while keeping the bar/message layout intact.
+   * Returns the provided answer (or null on EOF).
+   */
+  public function ask(string $prompt, ?string $default = null): ?string
+  {
+    // Ensure the message area exists (one line below the bar)
+    if ($this->messageLines === 0) {
+      $this->rawWrite(PHP_EOL);
+    }
+
+    $answer = null;
+
+    if ($this->io) {
+      // ConsoleIo handles rendering the prompt and reading input
+      $answer = $this->io->ask($prompt, $default);
+    } else {
+      // Fallback to STDOUT/STDIN
+      $this->rawWrite($prompt . ' ');
+      $line = fgets(STDIN);
+      $answer = ($line === false) ? null : rtrim($line, "\r\n");
+      if ($answer === null && $default !== null) {
+        $answer = $default;
+      }
+      // Ensure the cursor advances to the next line after the prompt
+      $this->rawWrite(PHP_EOL);
+    }
+
+    // A prompt line was added to the message area
+    $this->messageLines += 1;
+
+    // Redraw progress bar and return cursor to the end of the message area
+    $this->rawWrite("\033[u");                     // restore to saved bar position
+    $this->rawWrite("\r" . $this->formatBar($this->current));
+    $this->rawWrite("\033[s");                     // save bar position again
+    $this->rawWrite("\033[" . $this->messageLines . "B\r"); // move down to message area
+
+    return $answer;
+  }
+
+  /**
+   * Convenience: prompt to continue (ENTER).
+   */
+  public function pause(string $prompt = 'Press <enter> to continue...'): void
+  {
+    $this->ask($prompt, '');
+  }
+
+
   private function colorizeLevel(string $level, string $message): string
   {
     $level = strtolower($level);

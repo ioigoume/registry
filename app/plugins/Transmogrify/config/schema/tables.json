@@ -80,7 +80,8 @@
             "person_picker_email_type": null,
             "person_picker_identifier_type": null,
             "person_picker_display_types": null,
-            "group_create_admin_only": null
+            "group_create_admin_only": null,
+            "t_and_c_return_url_allowlist": null
         }
     },
     "authentication_events": {
@@ -283,6 +284,7 @@
     "history_records": {
         "source": "cm_history_records",
         "displayField": "id",
+        "sqlSelect": "historyRecordsSqlSelect",
         "fieldMap": {
             "actor_co_person_id": "actor_person_id",
             "co_person_id": "person_id",
@@ -312,6 +314,7 @@
     "job_history_records": {
         "source": "cm_co_job_history_records",
         "displayField": "id",
+        "sqlSelect": "jobHistoryRecordsSqlSelect",
         "fieldMap": {
             "co_job_id": "job_id",
             "co_person_id": "person_id",
@@ -324,7 +327,8 @@
         "addChangelog": false,
         "cache": ["co_id", "status"],
         "fieldMap": {
-            "plugin": "&mapServerTypeToPlugin"
+            "plugin": "&mapServerTypeToPlugin",
+            "server_type": null
         }
     }
 }
