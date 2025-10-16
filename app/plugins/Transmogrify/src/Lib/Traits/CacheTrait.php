@@ -104,6 +104,8 @@ trait CacheTrait
 
       isset($row['group_id']) => $this->getCoIdFromGroupId((int)$row['group_id']),
 
+      isset($row['match_server_id']) => $this->getCoIdFromMatchServer((int)$row['match_server_id']),
+
       // Legacy/preRow: org_identity_id follows the same External Identity path
       isset($row['org_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['org_identity_id']),
 
@@ -179,6 +181,21 @@ trait CacheTrait
     return $personId !== null ? $this->getCoIdFromPersonId($personId) : null;
   }
 
+  /**
+   * Resolve a CO ID from a Match Server ID via cache.
+   *
+   * @param int $matchServerId Match Server ID to resolve
+   * @return int|null CO ID if found, null otherwise
+   * @since COmanage Registry v5.2.0
+   */
+  private function getCoIdFromMatchServer(int $matchServerId): ?int
+  {
+    if (isset($this->cache['match_servers']['id'][$matchServerId]['server_id'])) {
+      $serverId = (int)$this->cache['match_servers']['id'][$matchServerId]['server_id'];
+      return $this->cache['servers']['id'][$serverId]['co_id'] ?? null;
+    }
+    return null;
+  }
 
   /**
    * Resolve a CO ID from a Person Role ID via cache.

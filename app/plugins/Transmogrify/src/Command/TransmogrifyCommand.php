@@ -268,8 +268,8 @@ class TransmogrifyCommand extends BaseCommand {
 
     foreach(array_keys($this->tables) as $t) {
       // Initializations per table migration
-      $modeltableEmpty = true;
-      $notSelected = false;
+      $outboundTableEmpty = true;
+      $skipTableTransmogrification = false;
       $inboundQualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
       $outboundQualifiedTableName = $this->outconn->qualifyTableName($t);
       $Model = TableRegistry::getTableLocator()->get($t);
@@ -292,7 +292,7 @@ class TransmogrifyCommand extends BaseCommand {
 
       // Skip a table if already contains data
       if($Model->find()->count() > 0) {
-        $modeltableEmpty = false;
+        $outboundTableEmpty = false;
         $io->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
       }
 
@@ -303,12 +303,12 @@ class TransmogrifyCommand extends BaseCommand {
         !empty($selected)
         && !in_array($t, $selected)
       ) {
-        $notSelected = true;
+        $skipTableTransmogrification = true;
         $io->warning("Skipping Transmogrification. Table ($t) is not in the selected subset.");
       }
 
       // Mark the table as skipped if it is not empty and not selected
-      $this->cache['skipInsert'][$outboundQualifiedTableName] = (!$modeltableEmpty && $notSelected);
+      $this->cache['skipInsert'][$outboundQualifiedTableName] = !$outboundTableEmpty || $skipTableTransmogrification;
 
       /*
        * End of checks
@@ -371,7 +371,7 @@ class TransmogrifyCommand extends BaseCommand {
           //       and then skip insert from everywhere.
           $this->runPreRowHook($t, $origRow, $row);
 
-          // Step 3: Set changelog defaults (created/modified timestamps, user IDs)
+          // Set changelog defaults (created/modified timestamps, user IDs)
           // Must be done before boolean normalization as it adds new fields
           $this->populateChangelogDefaults(
             $t,
@@ -407,7 +407,7 @@ class TransmogrifyCommand extends BaseCommand {
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $progress->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
-          $io->ask('Press <enter> to continue...');
+          $progress->ask('Press <enter> to continue...');
         }
         catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
@@ -415,7 +415,7 @@ class TransmogrifyCommand extends BaseCommand {
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $progress->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
-          $io->ask('Press <enter> to continue...');
+          $progress->ask('Press <enter> to continue...');
         }
         catch(\Exception $e) {
           $err++;

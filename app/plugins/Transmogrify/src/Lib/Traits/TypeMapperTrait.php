@@ -69,6 +69,19 @@ trait TypeMapperTrait
   ];
 
   /**
+   * Map match attribute types to corresponding model names
+   *
+   * @var array<string,string>
+   * @since  COmanage Registry v5.2.0
+   */
+  public const MATCH_ATTRIBUTE_TYPE_MAP = [
+    'emailAddress' => 'EmailAddresses',
+    'name' => 'Names',
+    'identifier' => 'Identifiers',
+    'dateOfBirth' => '',
+  ];
+
+  /**
    * Map address type to corresponding type ID
    *
    * @param array $row Row data containing address type
@@ -143,6 +156,31 @@ trait TypeMapperTrait
   protected function mapIdentifierType(array $row): ?int
   {
     return $this->mapType($row, 'Identifiers.type', $this->findCoId($row));
+  }
+
+
+  /**
+   * Map match attribute type to corresponding type ID based on attribute key
+   *
+   * @param array $row Row data containing match attribute
+   * @return int|null  Mapped type ID or null if attribute not found/mapped
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapMatchAttributeTypeId(array $row): ?int
+  {
+    // Determine the model based on the match attribute map (eg, emailAddress -> EmailAddresses)
+    $attributeKey = $row['attribute'] ?? null;
+    if (!$attributeKey || !array_key_exists($attributeKey, self::MATCH_ATTRIBUTE_TYPE_MAP)) {
+      return null;
+    }
+
+    $model = self::MATCH_ATTRIBUTE_TYPE_MAP[$attributeKey];
+
+    // If the mapping is empty (eg, dateOfBirth), return null
+    if ($model === '') {
+      return null;
+    }
+    return $this->mapType($row, $model . '.type', $this->findCoId($row));
   }
 
   /**

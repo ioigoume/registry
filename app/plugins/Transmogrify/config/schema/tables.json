@@ -32,6 +32,7 @@
         },
         "__NOTES__": "Common keys: source (DB table), displayField (for printing), addChangelog (add created/modified history), booleans (type coercion), cache (key(s) to cache rows by), sqlSelect (custom SELECT provider function), pre/postTable and pre/postRow (hook function names), fieldMap (left=new table column, right=source column name or &function). Use &mapNow to inject current timestamp, &mapExtendedType to resolve cm_co_extended_types, and mapping helpers found in Transmogrify traits. Note: There is no generic config-driven enforcement for required/defaults/unique; enforce uniqueness via database constraints."
     },
+    "__NOTES__": "CONFIGURATION MIGRATIONS",
     "cos": {
         "source": "cm_cos",
         "displayField": "name",
@@ -84,10 +85,6 @@
             "t_and_c_return_url_allowlist": null
         }
     },
-    "authentication_events": {
-        "source": "cm_authentication_events",
-        "displayField": "authenticated_identifier"
-    },
     "api_users": {
         "source": "cm_api_users",
         "displayField": "username",
@@ -100,6 +97,85 @@
         "source": "cm_cous",
         "displayField": "name",
         "sqlSelect": "couSqlSelect"
+    },
+    "servers": {
+        "source": "cm_servers",
+        "displayField": "description",
+        "addChangelog": false,
+        "cache": ["co_id", "status"],
+        "fieldMap": {
+            "plugin": "&mapServerTypeToPlugin",
+            "server_type": null
+        }
+    },
+    "http_servers": {
+        "source": "cm_http_servers",
+        "displayField": "serverurl",
+        "addChangelog": false,
+        "booleans": [
+            "ssl_verify_host",
+            "ssl_verify_peer"
+        ],
+        "cache": ["server_id"],
+        "fieldMap": {
+            "serverurl": "url",
+            "ssl_verify_peer": "skip_ssl_verification",
+            "ssl_verify_host": null
+        }
+    },
+    "oauth2_servers": {
+        "source": "cm_oauth2_servers",
+        "displayField": "serverurl",
+        "addChangelog": false,
+        "cache": ["server_id"],
+        "booleans": ["access_token_exp"],
+        "fieldMap": {
+            "serverurl": "url",
+            "proxy": null
+        }
+    },
+    "sql_servers": {
+        "source": "cm_sql_servers",
+        "displayField": "hostname",
+        "cache": ["server_id"],
+        "addChangelog": false,
+        "fieldMap": {
+            "dbport": "port"
+        }
+    },
+    "match_servers": {
+        "source": "cm_match_servers",
+        "displayField": "username",
+        "addChangelog": false,
+        "booleans": [
+            "ssl_verify_peer",
+            "ssl_verify_host"
+        ],
+        "cache": ["server_id"],
+        "fieldMap": {
+            "serverurl": "url",
+            "auth_type": "?BA",
+            "ssl_verify_peer": "skip_ssl_verification",
+            "ssl_verify_host": null
+        }
+    },
+    "match_server_attributes": {
+        "source": "cm_match_server_attributes",
+        "displayField": "attribute",
+        "addChangelog": false,
+        "booleans": [
+            "required"
+        ],
+        "cache": ["match_server_id"],
+        "fieldMap": {
+            "type_id": "&mapMatchAttributeTypeId",
+            "type": null
+        }
+    },
+    "__NOTES__": "DATA MIGRATIONS",
+    "authentication_events": {
+        "source": "cm_authentication_events",
+        "displayField": "authenticated_identifier"
     },
     "people": {
         "source": "cm_co_people",
@@ -319,16 +395,6 @@
             "co_job_id": "job_id",
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id"
-        }
-    },
-    "servers": {
-        "source": "cm_servers",
-        "displayField": "description",
-        "addChangelog": false,
-        "cache": ["co_id", "status"],
-        "fieldMap": {
-            "plugin": "&mapServerTypeToPlugin",
-            "server_type": null
         }
     }
 }
