@@ -69,14 +69,6 @@ class CommandLinePrinter
   private bool $useColors;
 
   /**
-   * Whether verbose output is enabled
-   *
-   * @var bool
-   * @since  COmanage Registry v5.2.0
-   */
-  private bool $verbose;
-
-  /**
    * Whether the progress bar is currently active
    *
    * @var bool
@@ -99,9 +91,6 @@ class CommandLinePrinter
     $this->barColor = in_array($barColor, ['blue', 'green'], true) ? $barColor : 'blue';
     $this->barWidth = max(10, $barWidth);
     $this->useColors = $useColors;
-    // Try to detect verbose mode from ConsoleIo if available
-    $this->verbose = $this->detectVerboseFromIo();
-
   }
 
   /**
@@ -114,7 +103,7 @@ class CommandLinePrinter
   public function start(int $total): void
   {
     // When verbose is enabled, do not draw the progress bar at all
-    if ($this->verbose) {
+    if ($this->getVerboseLevel() > 1) {
       return;
     }
 
@@ -149,7 +138,7 @@ class CommandLinePrinter
   public function update(int $current): void
   {
     // When verbose is enabled, do not draw the progress bar at all
-    if ($this->verbose || !$this->barActive) {
+    if ($this->getVerboseLevel() > 1 || !$this->barActive) {
       return;
     }
 
@@ -172,7 +161,7 @@ class CommandLinePrinter
   public function finish(): void
   {
     // When verbose is enabled, do not draw the progress bar at all
-    if ($this->verbose || !$this->barActive) {
+    if ($this->getVerboseLevel() > 1 || !$this->barActive) {
       return;
     }
 
@@ -193,6 +182,18 @@ class CommandLinePrinter
     $this->barActive = false;
     $this->total = 0;
     $this->current = 0;
+  }
+
+  /**
+   * Display an out level message
+   *
+   * @param string $message Message to display
+   * @return void
+   * @since  COmanage Registry v5.2.0
+   */
+  public function out(string $message): void
+  {
+    $this->message($message, 'out');
   }
 
   /**
@@ -262,7 +263,10 @@ class CommandLinePrinter
    * @return void
    * @since  COmanage Registry v5.2.0
    */
-  public function verbose(string $message): void  { $this->message($message, 'verbose'); }
+  public function verbose(string $message): void
+  {
+    $this->message($message, 'verbose');
+  }
 
   /**
    * Display a message with the specified level
@@ -275,7 +279,7 @@ class CommandLinePrinter
   public function message(string $message, string $level = 'info'): void
   {
     // Suppress verbose messages unless verbose mode is enabled
-    if (strtolower($level) === 'verbose' && $this->verbose !== true) {
+    if (!$this->shouldPrintLevel($level)) {
       return;
     }
 
@@ -373,7 +377,6 @@ class CommandLinePrinter
   private function colorizeLevel(string $level, string $message): string
   {
     $level = strtolower($level);
-    $prefix = '';
     switch ($level) {
       case 'warn':
       case 'warning':
@@ -388,14 +391,16 @@ class CommandLinePrinter
       case 'verbose':
         $prefix = '[VERBOSE] ';
         break;
-
-      default:
+      case 'info':
         $prefix = '[INFO] ';
+        break;
+      default:
+        $prefix = '';
     }
 
     // For INFO, render the label (up to the first colon) in white, value unchanged (or green if white info default)
-    if ($level === 'info') {
-      $formatted = $this->useColors ? $this->formatInfoLabelWhite($message) : $message;
+    if ($level === 'info' || $level === 'out') {
+      $formatted = $this->useColors ? $this->formatLabelWhite($message) : $message;
       return $prefix . $formatted;
     }
 
@@ -491,7 +496,7 @@ class CommandLinePrinter
   {
     if ($this->io) {
       // ConsoleIo::out() defaults to a trailing newline; we want raw text
-      $this->io->out($str, 0);
+      $this->io->out($str, 0, 0);
     } else {
       // Fallback to STDOUT
       echo $str;
@@ -505,14 +510,18 @@ class CommandLinePrinter
    * @return string Formatted message
    * @since  COmanage Registry v5.2.0
    */
-  private function formatInfoLabelWhite(string $message): string
+  private function formatLabelWhite(string $message): string
   {
     $lines = explode("\n", $message);
     foreach ($lines as $i => $line) {
       if ($line === '') { continue; }
       if (preg_match('/^([^:\r\n]+:)(.*)$/', $line, $m)) {
         $second = $m[2];
-        if ($this->useColors && $this->defaultColorForLevel('info') === 'white' && $second !== '') {
+        if (
+          $this->useColors
+          && ($this->defaultColorForLevel('info') === 'white' || $this->defaultColorForLevel('out') === 'white')
+          && $second !== ''
+        ) {
           $second = $this->wrapColor($second, 'green');
         }
         $lines[$i] = $this->wrapColor($m[1], 'white') . $second;
@@ -522,24 +531,55 @@ class CommandLinePrinter
   }
 
   /**
-   * Detect verbose mode from ConsoleIO instance
+   * Detect verbose level from ConsoleIO instance
    *
-   * @return bool Whether verbose mode is enabled
+   * @return int Verbose level
    * @since  COmanage Registry v5.2.0
    */
-  private function detectVerboseFromIo(): bool
+  private function detectVerboseFromIo(): int
   {
+    $default = 0;
     if ($this->io === null) {
-      return false;
+      return $default;
     }
     if (method_exists($this->io, 'level')) {
       try {
-        $level = (int)$this->io->level();
-        return $level >= 2; // VERBOSE
+        return $this->io->level();
       } catch (\Throwable $e) {
-        return false;
+        return $default;
       }
     }
-    return false;
+    return $default;
+  }
+
+  /**
+   * Determine if a message of the given level should be printed based on verbosity setting
+   *
+   * @param string $level Message level to check
+   * @return bool Whether the message should be printed
+   * @since  COmanage Registry v5.2.0
+   */
+  private function shouldPrintLevel(string $level): bool
+  {
+    $level = strtolower($level);
+    $verboseLevel = $this->detectVerboseFromIo();
+
+    return match ($verboseLevel) {
+      0 => in_array($level, ['out', 'error'], true), // only errors and out
+      1 => in_array($level, ['out', 'info', 'warn', 'warning', 'error'], true), // no verbose/debug
+      2 => in_array($level, ['out', 'info', 'warn', 'warning', 'error', 'debug', 'verbose'], true), // all messages
+      default => true,
+    };
+  }
+
+  /**
+   * Get the current verbosity level
+   *
+   * @return int Verbosity level (0=quiet, 1=normal, 2=verbose)
+   * @since  COmanage Registry v5.2.0
+   */
+  private function getVerboseLevel(): int
+  {
+    return $this->detectVerboseFromIo();
   }
 }

@@ -280,7 +280,7 @@ class TransmogrifyCommand extends BaseCommand {
       $outboundQualifiedTableName = $this->outconn->qualifyTableName($t);
       $Model = TableRegistry::getTableLocator()->get($t);
 
-      $this->cmdPrinter->info(message: sprintf("Transmogrifying table: %s(%s)", Inflector::classify($t), $t));
+      $this->cmdPrinter->out(message: sprintf("Transmogrifying table: %s(%s)", Inflector::classify($t), $t));
 
 
       /*
@@ -372,8 +372,6 @@ class TransmogrifyCommand extends BaseCommand {
           $origRow = $row;
 
           // Execute any pre-processing hooks to transform or validate the row data
-          // TODO: if i need to skip the insert i want something shared. I can add this in the cache
-          //       and then skip insert from everywhere.
           $this->runPreRowHook($t, $origRow, $row);
 
           // Set changelog defaults (created/modified timestamps, user IDs)
@@ -412,7 +410,7 @@ class TransmogrifyCommand extends BaseCommand {
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $this->cmdPrinter->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
-//          $this->cmdPrinter->pause();
+          $this->cmdPrinter->pause();
         }
         catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
@@ -420,19 +418,17 @@ class TransmogrifyCommand extends BaseCommand {
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $this->cmdPrinter->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
-//          $this->cmdPrinter->pause();
+          $this->cmdPrinter->pause();
         }
         catch(\Exception $e) {
           $err++;
           $this->cmdPrinter->error("$t record " . $row['id'] . ": " . $e->getMessage());
-//          $this->cmdPrinter->pause();
+          $this->cmdPrinter->pause();
         }
 
         $tally++;
-
-        if (!$this->args->getOption('quiet') && !$this->args->getOption('verbose')) {
-          $this->cmdPrinter->update($tally);
-        }
+        // Always delegate progress updates to the printer; it will decide what to draw
+        $this->cmdPrinter->update($tally);
       }
 
       $this->cmdPrinter->finish();
@@ -446,7 +442,7 @@ class TransmogrifyCommand extends BaseCommand {
 
       // Execute any post-processing hooks for the table
       if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
-        $this->cmdPrinter->info('Running post-table hook for ' . $t);
+        $this->cmdPrinter->out('Running post-table hook for ' . $t);
         $this->runPostTableHook($t);
       }
 
@@ -454,7 +450,7 @@ class TransmogrifyCommand extends BaseCommand {
       if (!empty($pendingSelected) && isset($pendingSelected[$t])) {
         unset($pendingSelected[$t]);
         if (empty($pendingSelected)) {
-          $this->cmdPrinter->info('All selected tables have been processed. Exiting.');
+          $this->cmdPrinter->out('All selected tables have been processed. Exiting.');
           return BaseCommand::CODE_SUCCESS;
         }
       }
@@ -465,7 +461,7 @@ class TransmogrifyCommand extends BaseCommand {
       if (isset($tables[$currentIndex + 1])) {
         $this->cmdPrinter->info("Next table to process: " . $tables[$currentIndex + 1]);
       } else {
-        $this->cmdPrinter->info("This is the last table to process.");
+        $this->cmdPrinter->out(PHP_EOL. "Table import complete. Exiting.");
       }
 
       $this->cmdPrinter->pause();
