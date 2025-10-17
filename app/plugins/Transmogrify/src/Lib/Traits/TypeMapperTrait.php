@@ -239,7 +239,7 @@ trait TypeMapperTrait
           $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
           $this->outconn->insert($qualifiedTableName, $copiedRow);
         } catch (UniqueConstraintViolationException $e) {
-          $this->io->warning("record already exists: " . print_r($copiedRow, true));
+          $this->cmdPrinter->warning("record already exists: " . print_r($copiedRow, true));
         }
       }
     }
@@ -308,7 +308,7 @@ trait TypeMapperTrait
       $this->cache['org_identities']['co_people'] = [];
 
       // Build cache on first use
-      $this->io->verbose('Populating org identity map...');
+      $this->cmdPrinter->verbose('Populating org identity map...');
 
       $tableName = 'cm_co_org_identity_links';
       $changelogFK = 'co_org_identity_link_id';
@@ -332,7 +332,7 @@ trait TypeMapperTrait
             // improper unpooling from a legacy deployment. We'll accept only the
             // first record and throw warnings on the others.
 
-            $this->io->verbose("Found existing CO Person for Org Identity " . $oid . ", skipping");
+            $this->cmdPrinter->verbose("Found existing CO Person for Org Identity " . $oid . ", skipping");
           } else {
             // Store as-is; we'll resolve the latest revision on lookup
             $this->cache['org_identities']['co_people'][ $oid ][ $rowRev ] = (int)$r['co_person_id'];

@@ -76,7 +76,7 @@ trait RowTransformationTrait
             throw new \InvalidArgumentException('Replacing ":" produced an empty Standard CoGroup name; adjust --groups-colon-replacement');
           }
           $row['name'] = $newName;
-          $this->io?->verbose(sprintf('Replaced ":" in Standard CoGroup name "%s" -> "%s"', $name, $newName));
+          $this->cmdPrinter?->verbose(sprintf('Replaced ":" in Standard CoGroup name "%s" -> "%s"', $name, $newName));
         } else {
           // Default: error out (no auto-replacement)
           throw new \InvalidArgumentException('Standard CoGroup names cannot contain a colon by default: ' . $name);
@@ -123,7 +123,7 @@ trait RowTransformationTrait
         $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
         $this->outconn->insert($qualifiedTableName, $ownerRow);
       } else {
-        $this->io->error("Could not find owners group for CoGroupMember " . $origRow['id']);
+        $this->cmdPrinter->error("Could not find owners group for CoGroupMember " . $origRow['id']);
       }
     }
 
@@ -304,7 +304,7 @@ trait RowTransformationTrait
               $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
               $this->outconn->insert($qualifiedTableName, $adhocRow);
             } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException $e) {
-              $this->io->warning("record already exists: " . print_r($adhocRow, true));
+              $this->cmdPrinter->warning("record already exists: " . print_r($adhocRow, true));
             }
           }
         }
@@ -369,7 +369,7 @@ trait RowTransformationTrait
         );
       }
     } catch (\Exception $e) {
-      $this->io->warning("Failed to map affiliation type: " . $e->getMessage());
+      $this->cmdPrinter->warning("Failed to map affiliation type: " . $e->getMessage());
       if (
         isset($origRow['co_id'])
         && (!isset($this->cache['cos'][$origRow['co_id']])

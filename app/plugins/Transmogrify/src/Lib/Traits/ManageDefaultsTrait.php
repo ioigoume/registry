@@ -67,7 +67,7 @@ trait ManageDefaultsTrait
         }
       }
       catch(\Exception $e) {
-        $this->io->error("Failed to create owners group for "
+        $this->cmdPrinter->error("Failed to create owners group for "
           . $group->name . " (" . $group->id . "): "
           . $e->getMessage());
       }

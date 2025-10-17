@@ -101,7 +101,7 @@
     "servers": {
         "source": "cm_servers",
         "displayField": "description",
-        "addChangelog": false,
+        "addChangelog": true,
         "cache": ["co_id", "status"],
         "fieldMap": {
             "plugin": "&mapServerTypeToPlugin",
@@ -111,7 +111,7 @@
     "http_servers": {
         "source": "cm_http_servers",
         "displayField": "serverurl",
-        "addChangelog": false,
+        "addChangelog": true,
         "booleans": [
             "ssl_verify_host",
             "ssl_verify_peer"
@@ -126,7 +126,7 @@
     "oauth2_servers": {
         "source": "cm_oauth2_servers",
         "displayField": "serverurl",
-        "addChangelog": false,
+        "addChangelog": true,
         "cache": ["server_id"],
         "booleans": ["access_token_exp"],
         "fieldMap": {
@@ -138,7 +138,7 @@
         "source": "cm_sql_servers",
         "displayField": "hostname",
         "cache": ["server_id"],
-        "addChangelog": false,
+        "addChangelog": true,
         "fieldMap": {
             "dbport": "port"
         }
@@ -146,7 +146,7 @@
     "match_servers": {
         "source": "cm_match_servers",
         "displayField": "username",
-        "addChangelog": false,
+        "addChangelog": true,
         "booleans": [
             "ssl_verify_peer",
             "ssl_verify_host"
@@ -162,7 +162,7 @@
     "match_server_attributes": {
         "source": "cm_match_server_attributes",
         "displayField": "attribute",
-        "addChangelog": false,
+        "addChangelog": true,
         "booleans": [
             "required"
         ],

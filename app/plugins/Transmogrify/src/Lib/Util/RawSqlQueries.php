@@ -131,7 +131,7 @@ class RawSqlQueries {
    * @param DBALConnection $outconn Connection to target database
    * @param string $sourceTable Name of source table
    * @param string $targetTable Name of target table
-   * @param ConsoleIo $cio Console IO object for output
+   * @param CommandLinePrinter CommandLinePrinter IO object for output
    * @return bool                       True if sequence was reset successfully, false otherwise
    * @since  COmanage Registry v5.2.0
    */
@@ -140,14 +140,14 @@ class RawSqlQueries {
     DBALConnection $outconn,
     string $sourceTable,
     string $targetTable,
-    ConsoleIo $cio,
+    CommandLinePrinter $cmdPrinter,
   ): bool {
     $qualifiedTableName = $inconn->qualifyTableName($sourceTable);
     $maxId = $inconn->fetchOne(self::buildSelectMaxId($qualifiedTableName));
     $maxId = ((int)($maxId ?? 0)) + 1;
 
     $qualifiedTableName = $outconn->qualifyTableName($targetTable);
-    $cio->info("Resetting primary key sequence for $qualifiedTableName to $maxId");
+    $cmdPrinter->info("Resetting primary key sequence for $qualifiedTableName to $maxId");
 
     // Strictly speaking we should use prepared statements, but we control the
     // data here, and also we're executing a maintenance operation (so query
