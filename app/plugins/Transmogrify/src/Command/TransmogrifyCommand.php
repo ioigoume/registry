@@ -210,9 +210,6 @@ class TransmogrifyCommand extends BaseCommand {
     $this->args = $args;
     $this->io = $io;
 
-    // Info is forced to be white
-    $io->setStyle('info', ['text' => '0;39']);
-
     // Now that BaseCommand set verbosity, construct the printer so it can detect it correctly
     $this->cmdPrinter = new CommandLinePrinter($io, 'green', 50, true);
 
@@ -409,7 +406,7 @@ class TransmogrifyCommand extends BaseCommand {
           // not linked to a CO Person that was not migrated.
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
-          $this->cmdPrinter->warn("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
+          $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
         catch(\InvalidArgumentException $e) {
@@ -417,7 +414,7 @@ class TransmogrifyCommand extends BaseCommand {
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $warns++;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
-          $this->cmdPrinter->warn("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
+          $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
         catch(\Exception $e) {
@@ -678,7 +675,7 @@ class TransmogrifyCommand extends BaseCommand {
       if ($childId !== null) {
         $this->cache['rejected'][$qualifiedCurrent][$childId] = $row;
       }
-      $this->cmdPrinter->warn(sprintf(
+      $this->cmdPrinter->warning(sprintf(
         'Skipping record %d in table %s - parent %s(%d) was rejected (self-reference)',
         (int)($childId ?? 0),
         $currentTable,
@@ -711,7 +708,7 @@ class TransmogrifyCommand extends BaseCommand {
         if ($childId !== null) {
           $this->cache['rejected'][$qualifiedCurrent][$childId] = $row;
         }
-        $this->cmdPrinter->warn(sprintf(
+        $this->cmdPrinter->warning(sprintf(
           'Skipping record %d in table %s - parent %s(%d) was rejected',
           (int)($childId ?? 0),
           $currentTable,

@@ -91,6 +91,10 @@ class CommandLinePrinter
     $this->barColor = in_array($barColor, ['blue', 'green'], true) ? $barColor : 'blue';
     $this->barWidth = max(10, $barWidth);
     $this->useColors = $useColors;
+
+    // Info is forced to be white
+    $this->io->setStyle('info', ['text' => '0;39']);
+    $this->io->setStyle('question', ['text' => '0;39']);
   }
 
   /**
@@ -206,18 +210,6 @@ class CommandLinePrinter
   public function info(string $message): void
   {
     $this->message($message, 'info');
-  }
-
-  /**
-   * Display a warning level message
-   *
-   * @param string $message Message to display
-   * @return void
-   * @since  COmanage Registry v5.2.0
-   */
-  public function warn(string $message): void
-  {
-    $this->message($message, 'warn');
   }
 
   /**
