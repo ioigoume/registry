@@ -124,6 +124,7 @@ trait RowTransformationTrait
         $this->outconn->insert($qualifiedTableName, $ownerRow);
       } else {
         $this->cmdPrinter->error("Could not find owners group for CoGroupMember " . $origRow['id']);
+        $this->cache['error'] += 1;
       }
     }
 

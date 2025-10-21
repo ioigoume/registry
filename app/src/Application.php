@@ -69,6 +69,12 @@ class Application extends BaseApplication
             foreach($activePlugins as $p) {
                 $this->addPlugin($p->plugin);
             }
+
+            // The Transmogrify plugin is required for all applications
+            // It is a special use case.
+            if (!\Cake\Core\Plugin::isLoaded('Transmogrify')) {
+                $this->addPlugin('Transmogrify');
+            }
         }
         catch(\Cake\Database\Exception\DatabaseException $e) {
             // Most likely we are performing the initial database setup and

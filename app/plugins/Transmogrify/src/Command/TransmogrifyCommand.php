@@ -356,8 +356,8 @@ class TransmogrifyCommand extends BaseCommand {
       }
       $this->cmdPrinter->start($count);
       $tally = 0;
-      $warns = 0;
-      $err = 0;
+      $this->cache['error'] = 0;
+      $this->cache['warns'] = 0;
 
       while ($row = $stmt->fetchAssociative()) {
         if(!empty($row[ $this->tables[$t]['displayField'] ])) {
@@ -404,7 +404,7 @@ class TransmogrifyCommand extends BaseCommand {
           // load this record. This can happen, eg, because the source_field_id
           // did not load, perhaps because it was associated with an Org Identity
           // not linked to a CO Person that was not migrated.
-          $warns++;
+          $this->cache['warns'] += 1;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
           $this->cmdPrinter->pause();
@@ -412,13 +412,13 @@ class TransmogrifyCommand extends BaseCommand {
         catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
-          $warns++;
+          $this->cache['warns'] += 1;
           $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
         catch(\Exception $e) {
-          $err++;
+          $this->cache['error'] += 1;
           $this->cmdPrinter->error("$t record " . $row['id'] . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
@@ -434,8 +434,8 @@ class TransmogrifyCommand extends BaseCommand {
        */
 
       // Output final warning and error counts for the table
-      $this->cmdPrinter->warning(sprintf('Warnings: %d', $warns));
-      $this->cmdPrinter->error(sprintf('Errors: %d', $err));
+      $this->cmdPrinter->warning(sprintf('Warnings: %d', $this->cache['warns']));
+      $this->cmdPrinter->error(sprintf('Errors: %d', $this->cache['error']));
 
       // Execute any post-processing hooks for the table
       if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
