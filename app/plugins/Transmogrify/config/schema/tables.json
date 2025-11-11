@@ -172,6 +172,17 @@
             "type": null
         }
     },
+    "message_templates": {
+        "source": "cm_co_message_templates",
+        "displayField": "description",
+        "fieldMap": {
+            "context": "&mapMessageTemplateContext",
+            "message_subject": "subject",
+            "message_body": "body_text",
+            "message_body_html": "body_html",
+            "co_message_template_id": "message_template_id"
+        }
+    },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",

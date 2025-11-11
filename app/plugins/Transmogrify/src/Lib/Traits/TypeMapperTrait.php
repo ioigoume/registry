@@ -33,7 +33,6 @@ use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Transmogrify\Lib\Util\RawSqlQueries;
 use Cake\Utility\Inflector;
-use Transmogrify\Lib\Traits\CacheTrait;
 
 /**
  * Encapsulates all type mapping logic and helpers (map_type + specific wrappers).
@@ -69,6 +68,37 @@ trait TypeMapperTrait
   ];
 
   /**
+   * Map MessageTemplateEnum (v4) codes to MessageTemplateContextEnum (v5) codes
+   *
+   * Keys are v4 right-hand codes, values are v5 right-hand codes.
+   * Left-hand names are provided as context in comments.
+   *
+   * Notes:
+   * - EnrollmentApprover (AP) does not exist in v5; the closest functional
+   *   equivalent is EnrollmentHandoff (EH).
+   * - ExpirationNotification (XN) is not present in v5; mapped to null.
+   *
+   * @var array<string, string|null>
+   */
+  public const MESSAGE_TEMPLATE_CONTEXT_MAP = [
+    // Authenticator
+    'AU' => 'AU',
+    // EnrollmentApprover -> EnrollmentHandoff
+    'AP' => 'EH',
+    // EnrollmentApproval
+    'EA' => 'EA',
+    // EnrollmentFinalization
+    'EF' => 'EF',
+    // EnrollmentVerification -> Verification
+    'EV' => 'V',
+    // ExpirationNotification (not used in v5 yet)
+    'XN' => null,
+    // Plugin
+    'PL' => 'PL',
+  ];
+
+
+    /**
    * Map match attribute types to corresponding model names
    *
    * @var array<string,string>
@@ -181,6 +211,18 @@ trait TypeMapperTrait
       return null;
     }
     return $this->mapType($row, $model . '.type', $this->findCoId($row));
+  }
+
+  /**
+   * Map v4 MessageTemplateEnum code in $row['context'] to v5 MessageTemplateContextEnum code
+   *
+   * @param array $row Row data containing 'context' (v4 record)
+   * @return string|null Mapped v5 context code or null if not mapped
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapMessageTemplateContext(array $row): ?string
+  {
+    return (string)self::MESSAGE_TEMPLATE_CONTEXT_MAP[$row['context']] ?? null;
   }
 
   /**
