@@ -44,6 +44,7 @@ use Cake\Utility\Inflector;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Transmogrify\Lib\Enum\TransmogrifyEnum;
+use Transmogrify\Lib\Traits\ActionCodeMapperTrait;
 use Transmogrify\Lib\Traits\CacheTrait;
 use Transmogrify\Lib\Traits\HookRunnersTrait;
 use Transmogrify\Lib\Traits\ManageDefaultsTrait;
@@ -51,13 +52,14 @@ use Transmogrify\Lib\Traits\RowTransformationTrait;
 use Transmogrify\Lib\Traits\TypeMapperTrait;
 use Transmogrify\Lib\Util\CommandLinePrinter;
 use Transmogrify\Lib\Util\DbInfoPrinter;
-use Transmogrify\Lib\Util\RawSqlQueries;
-use Transmogrify\Lib\Util\OrgIdentitiesHealth;
 use Transmogrify\Lib\Util\GroupsHealth;
+use Transmogrify\Lib\Util\OrgIdentitiesHealth;
+use Transmogrify\Lib\Util\RawSqlQueries;
 
 class TransmogrifyCommand extends BaseCommand {
   use CacheTrait;
   use TypeMapperTrait;
+  use ActionCodeMapperTrait;
   use RowTransformationTrait;
   use ManageDefaultsTrait;
   use HookRunnersTrait;
@@ -288,7 +290,7 @@ class TransmogrifyCommand extends BaseCommand {
       if(!empty($this->tables[$t]['source'])) {
         $src = $this->tables[$t]['source'];
         if (!$this->tableExists($src)) {
-          $this->io->warning("Source table '$src' does not exist in source database, skipping table '$t'");
+          $this->cmdPrinter->warning("Source table '$src' does not exist in source database, skipping table '$t'");
           continue;
         }
       }

@@ -368,6 +368,27 @@
         },
         "postTable": "migrateExtendedAttributesToAdHocAttributes"
     },
+    "notifications": {
+        "source": "cm_co_notifications",
+        "displayField": "id",
+        "addChangelog": true,
+        "fieldMap": {
+            "subject_co_person_id": "subject_person_id",
+            "subject_co_group_id": "subject_group_id",
+            "actor_co_person_id": "actor_person_id",
+            "recipient_co_person_id": "recipient_person_id",
+            "recipient_co_group_id": "recipient_group_id",
+            "resolver_co_person_id": "resolver_person_id",
+            "action": "&mapNotificationAction",
+            "source_url": "source",
+            "source_controller": null,
+            "source_action": null,
+            "source_id": null,
+            "source_arg0": null,
+            "source_val0": null,
+            "email_body": "email_body_text"
+        }
+    },
     "history_records": {
         "source": "cm_history_records",
         "displayField": "id",
