@@ -186,7 +186,8 @@
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",
-        "displayField": "authenticated_identifier"
+        "displayField": "authenticated_identifier",
+        "canSkip": "true"
     },
     "people": {
         "source": "cm_co_people",
@@ -371,6 +372,7 @@
     "notifications": {
         "source": "cm_co_notifications",
         "displayField": "id",
+        "canSkip": "true",
         "addChangelog": true,
         "fieldMap": {
             "subject_co_person_id": "subject_person_id",
@@ -393,6 +395,7 @@
         "source": "cm_history_records",
         "displayField": "id",
         "sqlSelect": "historyRecordsSqlSelect",
+        "canSkip": "true",
         "fieldMap": {
             "actor_co_person_id": "actor_person_id",
             "co_person_id": "person_id",
@@ -423,10 +426,37 @@
         "source": "cm_co_job_history_records",
         "displayField": "id",
         "sqlSelect": "jobHistoryRecordsSqlSelect",
+        "canSkip": "true",
         "fieldMap": {
             "co_job_id": "job_id",
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id"
+        }
+    },
+    "petitions": {
+        "source": "cm_co_petitions",
+        "displayField": "authenticated_identifier",
+        "canSkip": "true",
+        "fieldMap": {
+            "co_enrollment_flow_id": null,
+            "co_id": null,
+            "cou_id": "cou_id",
+            "enrollee_org_identity_id": null,
+            "archived_org_identity_id": null,
+            "enrollee_co_person_id": "enrollee_person_id",
+            "enrollee_co_person_role_id": null,
+            "petitioner_co_person_id": "petitioner_person_id",
+            "sponsor_co_person_id": null,
+            "approver_co_person_id": null,
+            "co_invite_id": null,
+            "vetting_request_id": null,
+            "authenticated_identifier": "petitioner_identifier",
+            "reference_identifier": "enrollee_identifier",
+            "petitioner_token": "token",
+            "enrollee_token": null,
+            "return_url": null,
+            "approver_comment": null,
+            "co_petition_id": "petition_id"
         }
     }
 }

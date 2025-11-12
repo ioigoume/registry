@@ -407,21 +407,28 @@ class TransmogrifyCommand extends BaseCommand {
           // did not load, perhaps because it was associated with an Org Identity
           // not linked to a CO Person that was not migrated.
           $this->cache['warns'] += 1;
-          $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
-          $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . " due to invalid foreign key: " . $e->getMessage());
+          $rowIdLabel = $row['id'] ?? ($this->tables[$t]['displayField'] ?? 'n/a');
+          if (isset($row['id'])) {
+            $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
+          }
+          $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . " due to invalid foreign key: " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
         catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $this->cache['warns'] += 1;
-          $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
-          $this->cmdPrinter->warning("Skipping $t record " . $row['id'] . ": " . $e->getMessage());
+          $rowIdLabel = $row['id'] ?? ($this->tables[$t]['displayField'] ?? 'n/a');
+          if (isset($row['id'])) {
+            $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
+          }
+          $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
         catch(\Exception $e) {
           $this->cache['error'] += 1;
-          $this->cmdPrinter->error("$t record " . $row['id'] . ": " . $e->getMessage());
+          $rowIdLabel = $row['id'] ?? ($this->tables[$t]['displayField'] ?? 'n/a');
+          $this->cmdPrinter->error("$t record " . (string)$rowIdLabel . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
         }
 
