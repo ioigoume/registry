@@ -272,6 +272,24 @@ class TransmogrifyCommand extends BaseCommand {
     }
 
     foreach(array_keys($this->tables) as $t) {
+      // Check per-table skip configuration and optionally prompt user
+      $canSkipCfg = $this->tables[$t]['canSkip'] ?? null;
+      if (filter_var($canSkipCfg, FILTER_VALIDATE_BOOLEAN)) {
+        $question = sprintf(
+          'Table "%s" (%s) may be skipped.' . PHP_EOL . 'Skip transmogrification? yes/no [default: no]',
+          Inflector::classify($t),
+          $t
+        );
+        $reply = $this->cmdPrinter->ask($question . ' ');
+        $replyBool = filter_var($reply, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($replyBool === true) {
+          $this->cmdPrinter->info(sprintf('Skipping transmogrification for table %s as requested.', $t));
+          continue;
+        }
+        // Proceed for false, null, or empty responses
+        $this->cmdPrinter->info(sprintf('Proceeding with transmogrification for table %s.', $t));
+      }
+
       // Initializations per table migration
       $outboundTableEmpty = true;
       $skipTableTransmogrification = false;

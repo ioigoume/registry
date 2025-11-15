@@ -117,6 +117,27 @@ Hints:
   - Warnings and errors appear under the bar as they happen.
 
 
+## Per-table skip prompt
+During migration, some tables may present a prompt allowing you to skip them. When this happens, the command pauses before processing that table and asks whether you want to skip its transmogrification.
+How to answer
+- Type yes, true, on, or 1 to skip the table.
+- Type no, false, off, or 0 to continue.
+- Pressing Enter or typing anything else will continue (default: no).
+
+Example
+```bash
+Table "AuthenticationEvent" (authentication_events) may be skipped.
+Skip transmogrification? yes/no [default: no]
+> 
+```
+
+If you choose to skip, you’ll see a confirmation:
+
+```bash
+[INFO] Skipping transmogrification for table authentication_events as requested.
+Transmogrifying table: Person(people)
+```
+
 ## Mapping and hooks
 - Mapping is defined in config/schema/tables.json.
   - You can specify per‑table field maps, boolean normalization, caches, and pre/post hooks.
