@@ -441,6 +441,8 @@
             "co_enrollment_flow_id": null,
             "co_id": null,
             "cou_id": "cou_id",
+            "status": "&mapPetitionStatus",
+            "token": null,
             "enrollee_org_identity_id": null,
             "archived_org_identity_id": null,
             "enrollee_co_person_id": "enrollee_person_id",

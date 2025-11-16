@@ -29,6 +29,7 @@ declare(strict_types = 1);
 
 namespace Transmogrify\Lib\Traits;
 
+use App\Lib\Enum\PetitionStatusEnum;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Transmogrify\Lib\Util\RawSqlQueries;
@@ -402,6 +403,44 @@ trait TypeMapperTrait
     // No current mapping found for this Org Identity
     return null;
   }
+
+
+  /**
+   * Maps v4 petition status codes to v5 PetitionStatusEnum values
+   *
+   * For in-progress/active v4 statuses (A,Y,C,CR,PA,PC,PV), maps to Terminated.
+   * For final/non-active outcomes (F,X,N,D2), preserves equivalent v5 status.
+   * Unknown/legacy values default to Terminated status.
+   *
+   * @param array $row Row data containing v4 petition status code in 'status' field
+   * @return string|null Mapped v5 PetitionStatusEnum value or null if status empty/missing
+   * @since COmanage Registry v5.2.0
+   */
+  protected function mapPetitionStatus(array $row): ?string
+  {
+    $v4 = $row['status'] ?? null;
+    if ($v4 === null || $v4 === '') {
+      return null;
+    }
+
+    // Treat any in-progress/active statuses as Terminated in v5
+    // Active (A), Approved (Y), Confirmed (C), Created (CR),
+    // Pending Approval (PA), Pending Confirmation (PC), Pending Vetting (PV)
+    $active = ['A', 'Y', 'C', 'CR', 'PA', 'PC', 'PV'];
+    if (in_array($v4, $active, true)) {
+      return PetitionStatusEnum::Terminated; // 'CX'
+    }
+
+    // Preserve final/non-active outcomes
+    return match ($v4) {
+      'F' => PetitionStatusEnum::Finalized,
+      'X' => PetitionStatusEnum::Declined,
+      'N' => PetitionStatusEnum::Denied,
+      'D2' => PetitionStatusEnum::Duplicate,
+      default => PetitionStatusEnum::Terminated,
+    };
+  }
+
 
   /**
    * Map server type code to corresponding plugin path
