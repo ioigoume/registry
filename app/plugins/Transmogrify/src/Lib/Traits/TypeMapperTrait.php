@@ -264,9 +264,9 @@ trait TypeMapperTrait
         // (ie: $row) untouched
 
         $copiedRow = [
-          'person_id'   => $this->map_org_identity_co_person_id(['id' => $origRow['org_identity_id']]),
+          'person_id'   => $this->mapOrgIdentityCoPersonId(['id' => $origRow['org_identity_id']]),
           'identifier'  => $origRow['identifier'],
-          'type_id'     => $this->map_identifier_type($origRow),
+          'type_id'     => $this->mapIdentifierType($origRow),
           'status'      => $origRow['status'],
           'login'       => true,
           'created'     => $origRow['created'],
@@ -274,8 +274,8 @@ trait TypeMapperTrait
         ];
 
         // Set up changelog and fix booleans
-        $this->fixChangelog('identifiers', $copiedRow, true);
-        $this->fixBooleans('identifiers', $copiedRow);
+        $this->populateChangelogDefaults('identifiers', $copiedRow, true);
+        $this->normalizeBooleanFieldsForDb('identifiers', $copiedRow);
 
         try {
           $tableName = 'identifiers';
@@ -325,7 +325,7 @@ trait TypeMapperTrait
    * @throws Exception
    * @since  COmanage Registry v5.0.0
    */
-  protected function mapOrgIdentitycoPersonId(array $row): ?int
+  protected function mapOrgIdentityCoPersonId(array $row): ?int
   {
     // PE eliminates OrgIdentityLink, so we need to map each Org Identity to
     // a Person ID. Historically, an Org Identity could have been relinked and

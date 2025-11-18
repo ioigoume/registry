@@ -244,6 +244,9 @@ trait RowTransformationTrait
         // Default value mapping: set only if current value is null
         $first === '?' => $this->applyDefaultIfNull($row, $oldname, substr((string)$newname, 1)),
 
+        // Default value mapping: force set the value to the current value
+        $first === '=' => $row[$oldname] = substr((string)$newname, 1),
+
         // Direct rename: copy to new name and unset the old one
         default => $this->renameField($row, $oldname, (string)$newname),
       };
@@ -352,7 +355,7 @@ trait RowTransformationTrait
       $roleRow[$newKey] = $origRow[$oldKey];
     }
 
-    // Rationale: mapOrgIdentitycoPersonId accepts only the first mapping it finds
+    // Rationale: mapOrgIdentityCoPersonId accepts only the first mapping it finds
     // (later mappings are treated as legacy/unpooled anomalies and ignored).
     // Therefore, each ExternalIdentity produces at most one ExternalIdentityRole.
     // To avoid inserting a bogus self-referential changelog link, do not carry any
