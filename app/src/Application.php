@@ -70,10 +70,13 @@ class Application extends BaseApplication
                 $this->addPlugin($p->plugin);
             }
 
-            // The Transmogrify plugin is required for all applications
+            // The Transmogrification family plugins are required for all applications
             // It is a special use case.
             if (!\Cake\Core\Plugin::isLoaded('Transmogrify')) {
                 $this->addPlugin('Transmogrify');
+            }
+            if (!\Cake\Core\Plugin::isLoaded('HistoricPetitionViewer')) {
+                $this->addPlugin('HistoricPetitionViewer');
             }
         }
         catch(\Cake\Database\Exception\DatabaseException $e) {

@@ -510,7 +510,7 @@
             "vetting_request_id": null,
             "authenticated_identifier": "petitioner_identifier",
             "reference_identifier": "enrollee_identifier",
-            "petitioner_token": "token",
+            "petitioner_token": null,
             "enrollee_token": null,
             "return_url": null,
             "approver_comment": null,

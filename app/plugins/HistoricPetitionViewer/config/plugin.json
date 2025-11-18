@@ -1,0 +1,77 @@
+{
+    "name": "Historic Petition Viewer",
+    "version": "1.0.0",
+    "description": "",
+    "types": {},
+    "schema": {
+        "tables": {
+            "historic_petition_attributes": {
+                "comment": "Transmogrified from cm_co_petition_attributes",
+                "columns": {
+                    "id": { "type": "integer", "autoincrement": true, "primarykey": true },
+                    "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
+                    "attribute": { "type": "string", "size": 128 },
+                    "value": { "type": "text" },
+                    "created": { "type": "datetime" },
+                    "modified": { "type": "datetime" },
+                    "historic_petition_attribute_id": { "type": "integer", "foreignkey": { "table": "historic_petition_attributes", "column": "id" } },
+                    "revision": { "type": "integer" },
+                    "deleted": { "type": "boolean" },
+                    "actor_identifier": { "type": "string", "size": 256 }
+                },
+                "indexes": {
+                    "historic_petition_attributes_i1": { "columns": [ "petition_id" ] },
+                    "historic_petition_attributes_i2": { "columns": [ "attribute" ] },
+                    "historic_petition_attributes_i3": { "columns": [ "historic_petition_attribute_id" ] }
+                }
+            },
+            "historic_petition_metadata": {
+                "comment": "Transmogrified from cm_co_petitions fields that no longer map to petitions",
+                "columns": {
+                    "id": { "type": "integer", "autoincrement": true, "primarykey": true },
+                    "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
+
+                    "enrollee_org_identity_id": { "type": "integer" },
+                    "archived_org_identity_id": { "type": "integer" },
+                    "enrollee_person_role_id": { "type": "integer" },
+                    "sponsor_person_id": { "type": "integer" },
+                    "approver_person_id": { "type": "integer" },
+                    "co_invite_id": { "type": "integer" },
+                    "vetting_request_id": { "type": "integer" },
+
+                    "token": { "type": "string", "size": 256 },
+                    "enrollee_token": { "type": "string", "size": 48 },
+                    "petitioner_token": { "type": "string", "size": 48 },
+                    "return_url": { "type": "string", "size": 512 },
+                    "approver_comment": { "type": "string", "size": 256 },
+
+                    "created": { "type": "datetime" },
+                    "modified": { "type": "datetime" },
+                    "historic_petition_metadata_id": { "type": "integer", "foreignkey": { "table": "historic_petition_metadata", "column": "id" } },
+                    "revision": { "type": "integer" },
+                    "deleted": { "type": "boolean" },
+                    "actor_identifier": { "type": "string", "size": 256 }
+                },
+                "indexes": {
+                    "historic_petition_metadata_i1": { "columns": [ "petition_id" ] },
+                    "historic_petition_metadata_i2": { "columns": [ "historic_petition_metadata_id" ] }
+                }
+            },
+            "historic_petition_step_links": {
+                "comment": "Associates a Petition’s historic data to a specific Enrollment Flow Step for read-only viewing",
+                "columns": {
+                    "id": { "type": "integer", "autoincrement": true, "primarykey": true },
+                    "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
+                    "enrollment_flow_step_id": { "type": "integer", "foreignkey": { "table": "enrollment_flow_steps", "column": "id" } },
+                    "created": { "type": "datetime" },
+                    "modified": { "type": "datetime" }
+                },
+                "indexes": {
+                    "historic_petition_step_links_i1": { "columns": [ "petition_id" ] },
+                    "historic_petition_step_links_i2": { "columns": [ "enrollment_flow_step_id" ] },
+                    "historic_petition_step_links_u1": { "columns": [ "petition_id", "enrollment_flow_step_id" ] }
+                }
+            }
+        }
+    }
+}

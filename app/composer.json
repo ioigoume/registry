@@ -50,7 +50,8 @@
             "SshKeyAuthenticator\\": "plugins/SshKeyAuthenticator/src/",
             "CoreJob\\": "plugins/CoreJob/src/",
             "TermsAgreer\\": "plugins/TermsAgreer/src/",
-            "Transmogrify\\": "plugins/Transmogrify/src/"
+            "Transmogrify\\": "plugins/Transmogrify/src/",
+            "HistoricPetitionViewer\\": "plugins/HistoricPetitionViewer/src/"
         }
     },
     "autoload-dev": {
@@ -72,10 +73,15 @@
             "SshKeyAuthenticator\\Test\\": "plugins/SshKeyAuthenticator/tests/",
             "CoreJob\\Test\\": "plugins/CoreJob/tests/",
 <<<<<<< HEAD
+<<<<<<< HEAD
             "TermsAgreer\\Test\\": "plugins/TermsAgreer/tests/"
 =======
             "Transmogrify\\": "plugins/Transmogrify/src/"
 >>>>>>> 8a653bfc (Transmogrify plugin)
+=======
+            "Transmogrify\\": "plugins/Transmogrify/src/",
+            "HistoricPetitionViewer\\": "plugins/HistoricPetitionViewer/src/"
+>>>>>>> 90386017 (Historic Petition Viewer initial commit)
         }
     },
     "scripts": {
