@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Historic Petition View plugin specific routes.
+ * Historic Petition Viewer plugin specific routes.
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -22,7 +22,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.0.0
+ * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -30,15 +30,10 @@ declare(strict_types=1);
 
 use Cake\Routing\Route\DashedRoute;
 
-Router::plugin(
-  'HistoricPetition',
-  ['path' => '/historic-petition'],
-  function (RouteBuilder $routes) {
-    $routes->connect(
-      '/',
-      ['controller' => 'HistoricPetitionViews',
-        'action' => 'index']
-    );
-    $routes->fallbacks();
+$routes->plugin(
+  'HistoricPetitionViewer',
+  ['path' => '/historic-petition-viewer/'],
+  function ($routes) {
+    $routes->setRouteClass(DashedRoute::class);
   }
 );

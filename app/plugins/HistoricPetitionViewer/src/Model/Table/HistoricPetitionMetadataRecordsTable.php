@@ -33,7 +33,7 @@ use App\Lib\Enum\TableTypeEnum;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
-class HistoricPetitionMetadatasTable extends Table {
+class HistoricPetitionMetadataRecordsTable extends Table {
   use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\LayoutTrait;
   use \App\Lib\Traits\PermissionsTrait;
@@ -44,6 +44,9 @@ class HistoricPetitionMetadatasTable extends Table {
 
   public function initialize(array $config): void {
     parent::initialize($config);
+
+    // Map model to shorter physical table name
+    $this->setTable('petition_meta_hist_recs');
 
     $this->addBehavior('Changelog');
     $this->addBehavior('Log');

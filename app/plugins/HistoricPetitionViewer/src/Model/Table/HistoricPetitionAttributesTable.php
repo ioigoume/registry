@@ -45,6 +45,9 @@ class HistoricPetitionAttributesTable extends Table {
   public function initialize(array $config): void {
     parent::initialize($config);
 
+    // Map model to shorter physical table name
+    $this->setTable('petition_hist_attrs');
+
     $this->addBehavior('Changelog');
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');

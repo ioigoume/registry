@@ -86,7 +86,7 @@ class HistoricPetitionStepLinksCell extends Cell
   public function display(int $petitionId): void
   {
     // Fetch historic metadata rows for this petition (could be zero or more)
-    $historicMetadata = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionMetadata')
+    $historicMetadataRecords = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionMetadataRecords')
       ->find()
       ->where(['petition_id' => $petitionId])
       ->all();
@@ -98,7 +98,7 @@ class HistoricPetitionStepLinksCell extends Cell
       ->orderBy(['attribute' => 'ASC', 'id' => 'ASC'])
       ->all();
 
-    $this->set('vv_historic_petition_metadata', $historicMetadata);
+    $this->set('vv_historic_petition_metadata_records', $historicMetadataRecords);
     $this->set('vv_historic_petition_attributes', $historicAttributes);
     $this->set('vv_obj', $this->vv_obj);
   }

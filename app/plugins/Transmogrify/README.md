@@ -241,3 +241,80 @@ For every other character, use the full option:
 ```bash
 bin/cake transmogrify --groups-colon-replacement '@'
 ```
+
+## Developers
+
+### Transmogrify SourceToTarget Command
+
+What it does
+- Prints a JSON template (shaped like the __EXAMPLE_TABLE_TEMPLATE__) that maps a source (v4/classic) table to a target (v5/PE) table.
+- Reads the source database schema definition (XML) and the target transmogrify config (JSON), inspects both, and generates a ready-to-insert JSON snippet for tables.json.
+- Optionally prints an association tree for a given source table to aid reverse-engineering of relationships.
+
+Constraints for this command in this project
+- Source file must be XML.
+- Target file must be JSON.
+- All paths provided must be absolute.
+
+Usage
+```bash
+bin/cake transmogrify_source_to_target [options]
+```
+
+Available options
+- --source-path, -s PATH
+    - Absolute path to the SOURCE configuration file (XML required).
+- --target-path, -t PATH
+    - Absolute path to the TARGET configuration file (JSON required).
+- --source-table, -S NAME
+    - Table key/name in the source schema (eg, cm_co_people).
+- --target-table, -T NAME
+    - Table key/name in the target config (eg, people).
+- --source-prefix, -p STRING
+    - Optional prefix to prepend/normalize the source table name in the output (eg, cm_).
+- --assoc-tree, -A
+    - Print an ASCII association tree rooted at --source-table using the source XML, then exit. Requires -s and -S.
+
+Notes
+- The output is a single JSON object keyed by the target table name, ready to paste into a tables.json mapping.
+- The command validates absolute paths and readability before processing.
+
+Examples
+
+1) Generate a mapping for cm_co_people -> people (source XML, target JSON)
+```bash
+./bin/cake transmogrify_source_to_target \
+   --source-path /abs/path/to/schema.xml \
+   --target-path /abs/path/to/tables.json \
+   --source-table cm_co_people \
+   --target-table people \
+   --source-prefix cm_
+```
+
+2) Generate a mapping for cm_cous -> cous (with explicit prefix)
+```bash
+./bin/cake transmogrify_source_to_target \
+   -s /abs/path/to/registry/schema.xml \
+   -t /abs/path/to/transmogrify/tables.json \
+   -S cm_cous \
+   -T cous \
+   -p cm_
+```
+
+3) Print an association tree from a source XML table
+```bash
+   bin/cake transmogrify_source_to_target \
+   -s /abs/path/to/schema.xml \
+   -S cm_co_people \
+   -A 
+```
+
+File expectations
+
+- Source (XML)
+    - A schema-style XML file that defines legacy/Classic tables and fields (eg, schema.xml).
+    - Example table names often start with cm_ (eg, cm_co_people, cm_co_groups).
+
+- Target (JSON)
+    - A transmogrify config JSON (eg, tables.json) that already contains __EXAMPLE_TABLE_TEMPLATE__ and the current set of mappings.
+    - The command reads the example template shape and produces a JSON object keyed by your --target-table, including fieldMap, booleans, and helper hints (targetUnmapped).

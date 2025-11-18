@@ -31,7 +31,7 @@ namespace HistoricPetitionViewer\Model\Entity;
 
 use Cake\ORM\Entity;
 
-class HistoricPetitionMetadata extends Entity
+class HistoricPetitionMetadataRecord extends Entity
 {
   use \App\Lib\Traits\EntityMetaTrait;
 

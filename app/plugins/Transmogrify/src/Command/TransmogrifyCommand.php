@@ -284,6 +284,12 @@ class TransmogrifyCommand extends BaseCommand {
         $replyBool = filter_var($reply, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         if ($replyBool === true) {
           $this->cmdPrinter->info(sprintf('Skipping transmogrification for table %s as requested.', $t));
+
+          // We need to skip the petiton metadata migration if the petitions table is not present
+          if ($t === 'petitions') {
+            unset($this->tables['historic_petition_metadata_records']);
+            unset($this->tables['historic_petition_attributes']);
+          }
           continue;
         }
         // Proceed for false, null, or empty responses

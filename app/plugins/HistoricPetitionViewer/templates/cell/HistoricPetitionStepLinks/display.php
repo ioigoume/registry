@@ -9,7 +9,7 @@ declare(strict_types = 1);
 
 // Expecting:
 // - $vv_obj (Petition entity)
-// - $vv_historic_petition_metadata (ResultSet|array of entities)
+// - $vv_historic_petition_metadata_records (ResultSet|array of entities)
 // - $vv_historic_petition_attributes (ResultSet|array of entities)
 
 use Cake\Utility\Hash;
@@ -20,7 +20,7 @@ if (empty($vv_obj) || $vv_obj->id === null) {
 }
 
 // Normalize collections
-$metaRows = $vv_historic_petition_metadata ?? [];
+$metaRows = $vv_historic_petition_metadata_records ?? [];
 $attrRows = $vv_historic_petition_attributes ?? [];
 
 // Helper: render a KV list from an entity/array, excluding technical fields

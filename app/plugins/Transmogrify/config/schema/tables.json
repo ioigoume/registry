@@ -516,5 +516,36 @@
             "approver_comment": null,
             "co_petition_id": "petition_id"
         }
+    },
+    "petition_meta_hist_recs": {
+        "source": "cm_co_petitions",
+        "displayField": "id",
+        "fieldMap": {
+            "co_enrollment_flow_id": null,
+            "co_id": null,
+            "cou_id": null,
+            "enrollee_org_identity_id": "enrollee_org_identity_id",
+            "archived_org_identity_id": "archived_org_identity_id",
+            "enrollee_co_person_id": null,
+            "enrollee_co_person_role_id": "enrollee_person_role_id",
+            "petitioner_co_person_id": null,
+            "sponsor_co_person_id": "sponsor_person_id",
+            "approver_co_person_id": "approver_person_id",
+            "authenticated_identifier": null,
+            "reference_identifier": null,
+            "status": null,
+            "co_petition_id": "petition_id"
+        }
+    },
+    "petition_hist_attrs": {
+        "source": "cm_co_petition_attributes",
+        "displayField": "id",
+        "fieldMap": {
+            "co_petition_id": "petition_id",
+            "co_enrollment_attribute_id": null,
+            "attribute_foreign_key": null,
+            "co_petition_attribute_id": null
+        },
+        "addChangelog": true
     }
 }
