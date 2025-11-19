@@ -1,6 +1,6 @@
 <?php
 /**
- * Historic Petition Step Link plugin Entity.
+ * COmanage Registry Historic Petition Viewers Controller
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -27,17 +27,14 @@
 
 declare(strict_types=1);
 
-namespace HistoricPetitionViewer\Model\Entity;
+namespace HistoricPetitionViewer\Controller;
 
-use Cake\ORM\Entity;
+use App\Controller\StandardPluginController;
 
-class HistoricPetitionStepLink extends Entity
-{
-  use \App\Lib\Traits\EntityMetaTrait;
-
-  protected array $_accessible = [
-    '*' => true,
-    'id' => false,
-    'slug' => false,
+class HistoricPetitionViewersController extends StandardPluginController {
+  protected array $paginate = [
+    'order' => [
+      'HistoricPetitionViewers.id' => 'asc'
+    ]
   ];
 }

@@ -33,7 +33,8 @@ use App\Lib\Enum\TableTypeEnum;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
-class HistoricPetitionStepLinksTable extends Table {
+class HistoricPetitionViewersTable extends Table {
+  use \App\Lib\Traits\CoLinkTrait;
   use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\LayoutTrait;
   use \App\Lib\Traits\PermissionsTrait;
@@ -59,20 +60,20 @@ class HistoricPetitionStepLinksTable extends Table {
 
     $this->setPrimaryLink('enrollment_flow_step_id');
     $this->setRequiresCO(false);
-    $this->setAllowLookupPrimaryLink(['dispatch', 'display']);
+    $this->setAllowLookupPrimaryLink(['display']);
 
     // All the tabs share the same configuration in the ModelTable file
     $this->setTabsConfig(
       [
         // Ordered list of Tabs
-        'tabs' => ['EnrollmentFlowSteps', 'HistoricPetitionViewer.HistoricPetitionStepLinks'],
+        'tabs' => ['EnrollmentFlowSteps', 'HistoricPetitionViewer.HistoricPetitionViewers'],
         // What actions will include the subnavigation header
         'action' => [
           // If a model renders in a subnavigation mode in edit/view mode, it cannot
           // render in index mode for the same use case/context
           // XXX edit should go first.
           'EnrollmentFlowSteps' => ['view'],
-          'HistoricPetitionViewer.HistoricPetitionStepLinks' => ['view']
+          'HistoricPetitionViewer.HistoricPetitionViewers' => ['view']
         ]
       ]
     );
@@ -83,7 +84,7 @@ class HistoricPetitionStepLinksTable extends Table {
         'delete' =>   false,
         'dispatch' => false,
         'display' =>  true,
-        'edit' =>     false,
+        'edit' =>     true,
         'view' =>     ['platformAdmin', 'coAdmin']
       ],
       // Actions that operate over a table (ie: do not require an $id)

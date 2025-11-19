@@ -36,6 +36,7 @@ use Doctrine\DBAL\Exception;
 
 trait RowTransformationTrait
 {
+  use CacheTrait;
 
   /**
    * Apply validation rules for CoGroup names during transformation
@@ -317,6 +318,85 @@ trait RowTransformationTrait
   }
 
   /**
+   * Creates a new enrollment flow step for the given enrollment flow
+   *
+   * @param array $origRow Original row data from source database
+   * @param array $row Current row data for target database
+   * @return void
+   * @throws Exception When database operation fails
+   * @since COmanage Registry v5.2.0
+   */
+  protected function createEnrollmentFlowStep(array $origRow, array $row): void {
+    // Only for non-deleted, non-revision rows
+    if (!empty($origRow['deleted'])) {
+      return;
+    }
+    if (!empty($origRow['co_enrollment_flow_id'])) {
+      return;
+    }
+
+    // We need the target Enrollment Flow ID (assumes ID is preserved/mapped on insert)
+    if (empty($row['id'])) {
+      // If the target ID is not present, we can't safely create the step
+      return;
+    }
+    $flowId = (int)$row['id'];
+
+    // Qualified table names
+    $stepsTable  = $this->outconn->qualifyTableName('enrollment_flow_steps');
+    $viewerTable = $this->outconn->qualifyTableName('historic_petition_viewers');
+
+    // Build step row (bypass ORM behaviors -> set timestamps + changelog fields)
+    $step = [
+      'enrollment_flow_id' => $flowId,
+      'description'        => 'Petition Historic Data',
+      'status'             => 'A', // Active
+      'actor_type'         => 'E', // Enrollee
+      'plugin'             => 'HistoricPetitionViewer.HistoricPetitionViewers',
+      'ordr'               => 1,
+      'created'            => $this->mapNow([]),
+      'modified'           => $this->mapNow([]),
+    ];
+    $this->populateChangelogDefaults('enrollment_flow_steps', $step, true);
+    $this->normalizeBooleanFieldsForDb('enrollment_flow_steps', $step);
+
+    $this->outconn->beginTransaction();
+    try {
+      // Insert Enrollment Flow Step
+      $this->outconn->insert($stepsTable, $step);
+
+      if (!method_exists($this->outconn, 'lastInsertId')) {
+        throw new \RuntimeException('Could not retrieve Enrollment Flow Step ID');
+      }
+      $stepId = (int)$this->outconn->lastInsertId();
+
+      // Create the Historic Petition Viewer row pointing to the step
+      $viewer = [
+        'enrollment_flow_step_id' => $stepId,
+        'created'                 => $this->mapNow([]),
+        'modified'                => $this->mapNow([]),
+      ];
+      $this->populateChangelogDefaults('historic_petition_viewers', $viewer, true);
+      $this->normalizeBooleanFieldsForDb('historic_petition_viewers', $viewer);
+
+      $this->outconn->insert($viewerTable, $viewer);
+
+      // Retrieve viewer ID
+      $viewerId = (int)$this->outconn->lastInsertId();
+
+      $this->outconn->commit();
+
+      // Cache both IDs under enrollment_flows
+      $this->cache['enrollment_flows']['id'][$flowId]['enrollment_flow_steps']['id'] = $stepId;
+      $this->cache['enrollment_flows']['id'][$flowId]['historic_petition_viewers']['id'] = $viewerId;
+    } catch (\Throwable $e) {
+      $this->outconn->rollBack();
+      throw new \RuntimeException("Failed to create enrollment flow step for enrollment flow $flowId: " . $e->getMessage());
+    }
+  }
+
+
+  /**
    * Split an External Identity into an External Identity Role.
    *
    * @param array $origRow Row of table data (original data)
@@ -421,7 +501,7 @@ trait RowTransformationTrait
    * @param string $funcName Name of mapping function to call
    * @param string $table Table name for error reporting
    * @return void
-   * @throws \InvalidArgumentException When mapping returns falsy value or function not found
+   * @throws \InvalidArgumentException When mapping returns the falsy value or function not found
    */
   private function performFunctionMapping(array &$row, string $oldname, string $funcName, string $table): void
   {
@@ -432,8 +512,13 @@ trait RowTransformationTrait
     // We always pass the entire row so the mapping function can implement arbitrary logic
     $row[$oldname] = $this->$funcName($row);
 
-    // NOTE: mapAffiliationType can return null since extended types might not exist for deleted COs
-    if (!$row[$oldname] && $funcName !== 'mapAffiliationType') {
+    // Allow specific mapping functions to return null (target columns are nullable)
+    $nullableFuncs = [
+      'mapAffiliationType',
+      'mapHistoricPetitionViewerId',
+    ];
+
+    if (!$row[$oldname] && !in_array($funcName, $nullableFuncs, true)) {
       throw new \InvalidArgumentException("Could not find value for {$table} {$oldname}");
     }
   }

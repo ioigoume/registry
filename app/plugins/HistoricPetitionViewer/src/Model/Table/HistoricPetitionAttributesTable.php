@@ -41,12 +41,16 @@ class HistoricPetitionAttributesTable extends Table {
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\TabTrait;
   use \App\Lib\Traits\ValidationTrait;
+  use \App\Lib\Traits\CoLinkTrait;
+
 
   public function initialize(array $config): void {
     parent::initialize($config);
 
     // Map model to shorter physical table name
     $this->setTable('petition_hist_attrs');
+    $this->setPrimaryKey('id');
+    $this->setDisplayField('id');
 
     $this->addBehavior('Changelog');
     $this->addBehavior('Log');
@@ -56,12 +60,13 @@ class HistoricPetitionAttributesTable extends Table {
 
     // Define associations
     $this->belongsTo('Petitions');
+    $this->belongsTo('HistoricPetitionViewers');
 
     $this->setDisplayField('attribute');
 
     $this->setPrimaryLink('petition_id');
     $this->setRequiresCO(false);
-//    $this->setAllowLookupPrimaryLink(['dispatch', 'display']);
+    $this->setAllowLookupPrimaryLink(['display']);
 
     $this->setPermissions([
       // Actions that operate over an entity (ie: require an $id)
@@ -106,11 +111,11 @@ class HistoricPetitionAttributesTable extends Table {
     // value (text, optional)
     $validator->allowEmptyString('value');
 
-    // historic_petition_attribute_id (self-referential changelog FK, optional)
-    $validator->add('historic_petition_attribute_id', [
+    // petition_hist_attr_id (self-referential changelog FK, optional)
+    $validator->add('petition_hist_attr_id', [
       'content' => ['rule' => 'isInteger']
     ]);
-    $validator->allowEmptyString('historic_petition_attribute_id');
+    $validator->allowEmptyString('petition_hist_attr_id');
 
     // revision (optional integer)
     $validator->add('revision', [

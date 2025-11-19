@@ -10,11 +10,17 @@
                 "columns": {
                     "id": { "type": "integer", "autoincrement": true, "primarykey": true },
                     "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
+                    "historic_petition_viewer_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "historic_petition_viewers", "column": "id" },
+                        "notnull": false
+                    },
+
                     "attribute": { "type": "string", "size": 128 },
                     "value": { "type": "text" },
                     "created": { "type": "datetime" },
                     "modified": { "type": "datetime" },
-                    "historic_petition_attribute_id": { "type": "integer", "foreignkey": { "table": "petition_hist_attrs", "column": "id" } },
+                    "petition_hist_attr_id": { "type": "integer", "foreignkey": { "table": "petition_hist_attrs", "column": "id" } },
                     "revision": { "type": "integer" },
                     "deleted": { "type": "boolean" },
                     "actor_identifier": { "type": "string", "size": 256 }
@@ -22,7 +28,7 @@
                 "indexes": {
                     "petition_hist_attrs_i1": { "columns": [ "petition_id" ] },
                     "petition_hist_attrs_i2": { "columns": [ "attribute" ] },
-                    "petition_hist_attrs_i3": { "columns": [ "historic_petition_attribute_id" ] }
+                    "petition_hist_attrs_i3": { "columns": [ "petition_hist_attr_id" ] }
                 },
                 "timestamps": false,
                 "changelog": false
@@ -32,6 +38,12 @@
                 "columns": {
                     "id": { "type": "integer", "autoincrement": true, "primarykey": true },
                     "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
+                    "enrollment_flow_id": { "type": "integer", "foreignkey": { "table": "enrollment_flows", "column": "id" }},
+                    "historic_petition_viewer_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "historic_petition_viewers", "column": "id" },
+                        "notnull": false
+                    },
 
                     "enrollee_org_identity_id": { "type": "integer" },
                     "archived_org_identity_id": { "type": "integer" },
@@ -60,17 +72,14 @@
                 "timestamps": false,
                 "changelog": false
             },
-            "historic_petition_step_links": {
-                "comment": "Associates a Petition’s historic data to a specific Enrollment Flow Step for read-only viewing",
+            "historic_petition_viewers": {
+                "comment": "Enrollment Flow Step for historic petition data",
                 "columns": {
                     "id": { "type": "integer", "autoincrement": true, "primarykey": true },
-                    "petition_id": { "type": "integer", "foreignkey": { "table": "petitions", "column": "id" } },
                     "enrollment_flow_step_id": { "type": "integer", "foreignkey": { "table": "enrollment_flow_steps", "column": "id" } }
                 },
                 "indexes": {
-                    "historic_petition_step_links_i1": { "columns": [ "petition_id" ] },
-                    "historic_petition_step_links_i2": { "columns": [ "enrollment_flow_step_id" ] },
-                    "historic_petition_step_links_u1": { "columns": [ "petition_id", "enrollment_flow_step_id" ] }
+                    "historic_petition_step_links_i1": { "columns": [ "enrollment_flow_step_id" ] }
                 }
             }
         }

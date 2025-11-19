@@ -53,14 +53,14 @@ trait CacheTrait
     }
 
     // Cache the requested fields. For now, at least, we key on row ID only.
-    foreach($this->tables[$table]['cache'] as $field) {
-      if(is_array($field)) {
+    foreach ($this->tables[$table]['cache'] as $field) {
+      if (is_array($field)) {
         // This is a list of fields, create a composite key that point to the row ID
 
         $label = "";
         $key = "";
 
-        foreach($field as $subfield) {
+        foreach ($field as $subfield) {
           // eg: co_id+attribute+value+
           $label .= $subfield . "+";
 
@@ -68,11 +68,38 @@ trait CacheTrait
           $key .= $row[$subfield] . "+";
         }
 
+        $this->cache[$table][$label] ??= [];
         $this->cache[$table][$label][$key] = $row['id'];
       } else {
-        // If the row has the field then map id to the requested field.
-        if(array_key_exists($field, $row)) {
-          $this->cache[$table]['id'][ $row['id'] ][$field] = $row[$field];
+        // If the row has the field then map id to the requested field safely.
+        if (array_key_exists($field, $row)) {
+          $id = $row['id'] ?? null;
+          if ($id === null) {
+            continue;
+          }
+
+          // Ensure the id bucket is initialized
+          $this->cache[$table]['id'] ??= [];
+          $this->cache[$table]['id'][$id] ??= [];
+
+          // If a value exists:
+          // - If both existing and incoming are arrays, merge recursively.
+          // - Otherwise, set only when the key is not present to avoid clobbering
+          //   previously injected/nested data (like `enrollment_flow_steps`).
+          if (array_key_exists($field, $this->cache[$table]['id'][$id])) {
+            $existing = $this->cache[$table]['id'][$id][$field];
+            $incoming = $row[$field];
+
+            if (is_array($existing) && is_array($incoming)) {
+              $this->cache[$table]['id'][$id][$field] = array_replace_recursive($existing, $incoming);
+            } else {
+              // Do not overwrite an existing non-array value or structure
+              // If you do want to force an overwrite for specific fields, handle by name here.
+              // e.g., if (in_array($field, ['co_id', ...], true)) { $this->cache[...] = $incoming; }
+            }
+          } else {
+            $this->cache[$table]['id'][$id][$field] = $row[$field];
+          }
         }
       }
     }

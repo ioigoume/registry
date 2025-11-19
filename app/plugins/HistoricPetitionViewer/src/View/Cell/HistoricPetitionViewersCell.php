@@ -31,14 +31,11 @@
 
 declare(strict_types=1);
 
-namespace CoreEnroller\View\Cell;
+namespace HistoricPetitionViewer\View\Cell;
 
 use Cake\View\Cell;
 
-/**
- * BasicAttributeCollectors cell
- */
-class HistoricPetitionStepLinksCell extends Cell
+class HistoricPetitionViewersCell extends Cell
 {
   /**
    * @var mixed
@@ -85,21 +82,38 @@ class HistoricPetitionStepLinksCell extends Cell
    */
   public function display(int $petitionId): void
   {
-    // Fetch historic metadata rows for this petition (could be zero or more)
-    $historicMetadataRecords = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionMetadataRecords')
-      ->find()
+    // Latest (current) metadata record for this petition
+    $metaTable = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionMetadataRecords');
+    $latestMeta = $metaTable->find()
+      ->applyOptions(['archived' => false])
       ->where(['petition_id' => $petitionId])
+      ->orderBy(['id' => 'DESC'])
+      ->limit(1)
       ->all();
 
-    // Fetch historic attributes rows for this petition (could be zero or more)
-    $historicAttributes = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionAttributes')
-      ->find()
+    // Current attributes for this petition, deduplicated to latest row per attribute
+    $attrTable = $this->fetchTable('HistoricPetitionViewer.HistoricPetitionAttributes');
+
+    // Subquery: max(id) per attribute for the petition
+    $sub = $attrTable->find()
+      ->select([
+        'max_id' => $attrTable->find()->func()->max('id'),
+      ])
+      ->applyOptions(['archived' => false])
       ->where(['petition_id' => $petitionId])
+      ->group('attribute');
+
+    $latestAttrs = $attrTable->find()
+      ->applyOptions(['archived' => false])
+      ->where(function ($exp) use ($sub) {
+        // id IN (SELECT max(id) ...) for the petition, one per attribute
+        return $exp->in('HistoricPetitionAttributes.id', $sub);
+      })
       ->orderBy(['attribute' => 'ASC', 'id' => 'ASC'])
       ->all();
 
-    $this->set('vv_historic_petition_metadata_records', $historicMetadataRecords);
-    $this->set('vv_historic_petition_attributes', $historicAttributes);
+    $this->set('vv_historic_petition_metadata_records', $latestMeta);       // array with at most 1 record
+    $this->set('vv_historic_petition_attributes', $latestAttrs);            // deduped by attribute
     $this->set('vv_obj', $this->vv_obj);
   }
 }

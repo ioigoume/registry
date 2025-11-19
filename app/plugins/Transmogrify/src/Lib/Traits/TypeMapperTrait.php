@@ -177,6 +177,36 @@ trait TypeMapperTrait
     return Inflector::pluralize($bits[0]) . "." . $bits[1];
   }
 
+  protected function mapHistoricPetitionViewerId(array $row): ?int
+  {
+    // 1) Flow id available directly on the row (co_petitions)
+    $flowId = null;
+    if (!empty($row['enrollment_flow_id'])) {
+      $flowId = (int)$row['enrollment_flow_id'];
+    }
+
+    // 2) Otherwise resolve via parent Petition (co_petition_attributes)
+    if ($flowId === null && isset($row['petition_id'])) {
+      $petitionId = (int)$row['petition_id'];
+      if ($petitionId > 0) {
+        // Query inbound petitions table to get its enrollment flow id
+        $qualified = $this->inconn->qualifyTableName('cm_co_petitions');
+        $sql = "SELECT co_enrollment_flow_id FROM {$qualified} WHERE id = ?";
+        $flowId = (int)$this->inconn->fetchOne($sql, [$petitionId]) ?: null;
+      }
+    }
+
+    if ($flowId === null) {
+      // Not resolvable; the target column is nullable
+      return null;
+    }
+
+    // 3) Map flow -> viewer id via cache created when steps/viewer row were inserted
+    $viewerId = $this->cache['enrollment_flows']['id'][$flowId]['historic_petition_viewers']['id'] ?? null;
+
+    return $viewerId !== null ? (int)$viewerId : null;
+  }
+
   /**
    * Map identifier type to corresponding type ID
    *

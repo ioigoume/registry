@@ -34,6 +34,7 @@ use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
 class HistoricPetitionMetadataRecordsTable extends Table {
+  use \App\Lib\Traits\CoLinkTrait;
   use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\LayoutTrait;
   use \App\Lib\Traits\PermissionsTrait;
@@ -47,6 +48,8 @@ class HistoricPetitionMetadataRecordsTable extends Table {
 
     // Map model to shorter physical table name
     $this->setTable('petition_meta_hist_recs');
+    $this->setPrimaryKey('id');
+    $this->setDisplayField('id');
 
     $this->addBehavior('Changelog');
     $this->addBehavior('Log');
@@ -56,11 +59,13 @@ class HistoricPetitionMetadataRecordsTable extends Table {
 
     // Define associations
     $this->belongsTo('Petitions');
+    $this->belongsTo('HistoricPetitionViewers');
+    $this->belongsTo('EnrollmentFlows');
 
     $this->setDisplayField('petition_id');
 
     $this->setRequiresCO(false);
-    $this->setAllowLookupPrimaryLink(['dispatch', 'display']);
+    $this->setAllowLookupPrimaryLink(['display']);
 
     $this->setPermissions([
       // Actions that operate over an entity (ie: require an $id)

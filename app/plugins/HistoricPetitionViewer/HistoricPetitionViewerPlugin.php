@@ -40,12 +40,14 @@ class HistoricPetitionViewerPlugin extends BasePlugin
     public function routes(RouteBuilder $routes): void
     {
         $routes->plugin(
-            'HistoryPetitionViewer',
+            'HistoricPetitionViewer',
             ['path' => '/historic-petition-viewer'],
             function (RouteBuilder $builder) {
-                // Add custom routes here
+              // Your snippet goes here, using $builder instead of $routes
+              $builder->setRouteClass(DashedRoute::class);
 
-                $builder->fallbacks();
+              // Add your plugin routes here if needed, then:
+              $builder->fallbacks(DashedRoute::class);
             }
         );
         parent::routes($routes);

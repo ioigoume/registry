@@ -440,7 +440,7 @@
             "collect_enrollee_email"
         ],
         "cache": ["co_id", "auth_cou_id", "authz_co_group_id"],
-        "postRow": null,
+        "postRow": "createEnrollmentFlowStep",
         "fieldMap": {
             "authz_level": "authz_type",
             "authz_co_group_id": "authz_group_id",
@@ -521,9 +521,10 @@
         "source": "cm_co_petitions",
         "displayField": "id",
         "fieldMap": {
-            "co_enrollment_flow_id": null,
+            "co_enrollment_flow_id": "enrollment_flow_id",
             "co_id": null,
             "cou_id": null,
+            "historic_petition_viewer_id" :"&mapHistoricPetitionViewerId",
             "enrollee_org_identity_id": "enrollee_org_identity_id",
             "archived_org_identity_id": "archived_org_identity_id",
             "enrollee_co_person_id": null,
@@ -542,6 +543,7 @@
         "displayField": "id",
         "fieldMap": {
             "co_petition_id": "petition_id",
+            "historic_petition_viewer_id" :"&mapHistoricPetitionViewerId",
             "co_enrollment_attribute_id": null,
             "attribute_foreign_key": null,
             "co_petition_attribute_id": null
