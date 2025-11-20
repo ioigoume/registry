@@ -194,7 +194,8 @@
         "displayField": "id",
         "cache": ["co_id"],
         "fieldMap": {
-            "co_person_id": "person_id"
+            "co_person_id": "person_id",
+            "status": "&mapPersonStatus"
         }
     },
     "person_roles": {
