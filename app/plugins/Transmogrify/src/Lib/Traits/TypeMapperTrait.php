@@ -316,16 +316,42 @@ trait TypeMapperTrait
           'modified'    => $origRow['modified']
         ];
 
-        // Set up changelog and fix booleans
+        // Set up the changelog and fix booleans
         $this->populateChangelogDefaults('identifiers', $copiedRow, true);
         $this->normalizeBooleanFieldsForDb('identifiers', $copiedRow);
 
         try {
           $tableName = 'identifiers';
           $qualifiedTableName = $this->outconn->qualifyTableName($tableName);
+
+          // Check if the identifier already exists
+          $identifierLookupSql = "SELECT id FROM {$qualifiedTableName}
+                  WHERE person_id = ?
+                    AND type_id = ?
+                    AND identifier = ?
+                    AND login = ?
+                    AND source_identifier_id IS NULL
+                  LIMIT 1";
+          $identifierLookupData = [
+            $copiedRow['person_id'],
+            $copiedRow['type_id'],
+            $copiedRow['identifier'],
+            true
+          ];
+          $this->normalizeBooleanFieldsForDb('identifiers', $identifierLookupData);
+          $existingIdentifierId = $this->outconn->fetchOne($identifierLookupSql, $identifierLookupData);
+
+          if ($existingIdentifierId) {
+            // Already present; skip insert regardless of differing metadata
+            $this->cmdPrinter?->verbose("Duplicate login Identifier detected for person_id={$copiedRow['person_id']} type_id={$copiedRow['type_id']} identifier={$copiedRow['identifier']}; skipping copy.");
+            return;
+          }
+
           $this->outconn->insert($qualifiedTableName, $copiedRow);
         } catch (UniqueConstraintViolationException $e) {
           $this->cmdPrinter->warning("record already exists: " . print_r($copiedRow, true));
+        } catch (\Doctrine\DBAL\Exception $e) {
+          throw new \InvalidArgumentException("Failed to fetch identifier record: " . $e->getMessage());
         }
       }
     }

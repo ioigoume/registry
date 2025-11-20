@@ -518,6 +518,12 @@ trait RowTransformationTrait
       'mapHistoricPetitionViewerId',
     ];
 
+    // The pipelines table allows the identifier and email types to be null
+    if ($table === "pipelines") {
+      $nullableFuncs[] = "mapIdentifierType";
+      $nullableFuncs[] = "mapEmailType";
+    }
+
     if (!$row[$oldname] && !in_array($funcName, $nullableFuncs, true)) {
       throw new \InvalidArgumentException("Could not find value for {$table} {$oldname}");
     }

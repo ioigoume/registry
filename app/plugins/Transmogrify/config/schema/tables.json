@@ -550,5 +550,29 @@
             "co_petition_attribute_id": null
         },
         "addChangelog": true
+    },
+    "pipelines": {
+        "source": "cm_co_pipelines",
+        "displayField": "description",
+        "cache": ["co_id"],
+        "fieldMap": {
+            "name": "description",
+            "sync_on_add": null,
+            "sync_on_update": null,
+            "sync_on_delete": null,
+            "sync_coperson_status": null,
+            "sync_coperson_attributes": null,
+            "create_role": null,
+            "match_type": null,
+            "sync_affiliation": null,
+            "sync_identifier_type": null,
+            "sync_affiliation_type_id": "&mapAffiliationType",
+            "sync_identifier_type_id": "&mapIdentifierType",
+            "match_identifier_type_id": "&mapIdentifierType",
+            "match_email_address_type_id": "&mapEmailType",
+            "establish_clusters": null,
+            "co_enrollment_flow_id": null,
+            "co_pipeline_id": "pipeline_id"
+        }
     }
 }
