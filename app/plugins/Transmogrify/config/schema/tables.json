@@ -574,5 +574,22 @@
             "co_enrollment_flow_id": null,
             "co_pipeline_id": "pipeline_id"
         }
+    },
+    "external_identity_sources": {
+        "source": "cm_org_identity_sources",
+        "displayField": "description",
+        "booleans": ["hash_source_record"],
+        "cache": ["co_id"],
+        "fieldMap": {
+            "plugin": "&mapExternalIdentitySourcePlugin",
+            "co_pipeline_id": "pipeline_id",
+            "sync_mode": null,
+            "sync_query_mismatch_mode": null,
+            "sync_query_skip_known": null,
+            "sync_on_user_login": null,
+            "eppn_identifier_type": null,
+            "eppn_suffix": null,
+            "org_identity_source_id": "external_identity_source_id"
+        }
     }
 }

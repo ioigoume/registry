@@ -451,6 +451,9 @@ class TransmogrifyCommand extends BaseCommand {
         }
         catch(\Exception $e) {
           $this->cache['error'] += 1;
+          if (isset($row['id'])) {
+            $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
+          }
           $rowIdLabel = $row['id'] ?? ($this->tables[$t]['displayField'] ?? 'n/a');
           $this->cmdPrinter->error("$t record " . (string)$rowIdLabel . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
