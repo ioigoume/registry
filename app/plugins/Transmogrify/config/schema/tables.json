@@ -591,5 +591,20 @@
             "eppn_suffix": null,
             "org_identity_source_id": "external_identity_source_id"
         }
+    },
+    "ext_identity_source_records": {
+        "source": "cm_org_identity_source_records",
+        "displayField": "id",
+        "cache": ["org_identity_id", "sorid"],
+        "preRow": "findAdoptedPersonByLinkedOrgIdentityId",
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "sorid": "source_key",
+            "org_identity_id": "external_identity_id",
+            "co_petition_id": null,
+            "co_person_id": "adopted_person_id",
+            "reference_identifier": "reference_identifier",
+            "org_identity_source_record_id": "ext_identity_source_record_id"
+        }
     }
 }
