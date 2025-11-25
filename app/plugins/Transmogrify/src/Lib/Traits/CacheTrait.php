@@ -129,6 +129,8 @@ trait CacheTrait
       // Map External Identity -> Person -> CO
       isset($row['external_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['external_identity_id']),
 
+      isset($row['external_identity_source_id']) => $this->getCoIdFromExternalIdentitySourceId((int)$row['external_identity_source_id']),
+
       isset($row['group_id']) => $this->getCoIdFromGroupId((int)$row['group_id']),
 
       isset($row['match_server_id']) => $this->getCoIdFromMatchServer((int)$row['match_server_id']),
@@ -136,10 +138,12 @@ trait CacheTrait
       // Legacy/preRow: org_identity_id follows the same External Identity path
       isset($row['org_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['org_identity_id']),
 
+      isset($row['org_identity_source_id']) => $this->getCoIdFromExternalIdentitySourceId((int)$row['org_identity_source_id']),
+
       isset($row['co_person_id']) => $this->getCoIdFromPersonId((int)$row['co_person_id']),
 
       isset($row['co_group_id']) => $this->getCoIdFromGroupId((int)$row['co_group_id']),
-      
+
       isset($row['co_person_role_id']) => $this->getCoIdFromPersonRoleId((int)$row['co_person_role_id']),
 
       default => null,

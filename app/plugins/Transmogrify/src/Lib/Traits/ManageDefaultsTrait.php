@@ -76,6 +76,118 @@ trait ManageDefaultsTrait
   }
 
   /**
+   * Map to the default affiliation type ID ("member") for the row's CO.
+   *
+   * Used when a row does not carry an explicit affiliation value but we want to
+   * refer to the standard "member" affiliation type within the same CO.
+   *
+   * @param array $row Row data from which CO ID can be derived
+   * @return int|null
+   */
+  protected function mapToDefaultAffiliationTypeId(array $row): ?int
+  {
+    // Let CacheTrait::findCoId decide how to resolve the CO ID
+    $coId = $this->findCoId($row);
+
+    // Build a synthetic row with the default affiliation value
+    $defaultRow = [
+      'affiliation' => 'member',
+    ];
+
+    // Use the generic type mapper to get the extended type ID
+    return $this->mapType(
+      $defaultRow,
+      'PersonRoles.affiliation_type',
+      $coId,
+      'affiliation'
+    );
+  }
+
+  /**
+   * Default Address type ID (adjust value if a different default is desired).
+   *
+   * @param array $row
+   * @return int|null
+   */
+  protected function mapToDefaultAddressTypeId(array $row): ?int
+  {
+    $coId = $this->findCoId($row);
+
+    $defaultRow = [
+      'type' => 'office',
+    ];
+
+    return $this->mapType(
+      $defaultRow,
+      'Addresses.type',
+      $coId
+    );
+  }
+
+  /**
+   * Default Email Address type ID.
+   *
+   * @param array $row
+   * @return int|null
+   */
+  protected function mapToDefaultEmailAddressTypeId(array $row): ?int
+  {
+    $coId = $this->findCoId($row);
+
+    $defaultRow = [
+      'type' => 'official',
+    ];
+
+    return $this->mapType(
+      $defaultRow,
+      'EmailAddresses.type',
+      $coId
+    );
+  }
+
+  /**
+   * Default Name type ID.
+   *
+   * @param array $row
+   * @return int|null
+   */
+  protected function mapToDefaultNameTypeId(array $row): ?int
+  {
+    $coId = $this->findCoId($row);
+
+    $defaultRow = [
+      'type' => 'official',
+    ];
+
+    return $this->mapType(
+      $defaultRow,
+      'Names.type',
+      $coId
+    );
+  }
+
+  /**
+   * Default Telephone Number type ID.
+   *
+   * @param array $row
+   * @return int|null
+   */
+  protected function mapToDefaultTelephoneNumberTypeId(array $row): ?int
+  {
+    $coId = $this->findCoId($row);
+
+    $defaultRow = [
+      'type' => 'office',
+    ];
+
+    return $this->mapType(
+      $defaultRow,
+      'TelephoneNumbers.type',
+      $coId
+    );
+  }
+
+  /**
    * Insert default CO Settings for COs that don't have settings.
    *
    * @since  COmanage Registry v5.0.0

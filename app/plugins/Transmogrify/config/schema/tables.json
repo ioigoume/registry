@@ -606,5 +606,28 @@
             "reference_identifier": "reference_identifier",
             "org_identity_source_record_id": "ext_identity_source_record_id"
         }
+    },
+    "orcid_sources": {
+        "source": "cm_orcid_sources",
+        "displayField": "id",
+        "booleans": [
+            "scope_inherit"
+        ],
+        "cache": ["external_identity_source_id", "server_id"],
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "default_affiliation_type_id": "&mapToDefaultAffiliationTypeId",
+            "address_type_id": "&mapToDefaultAddressTypeId",
+            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
+            "name_type_id": "&mapToDefaultNameTypeId",
+            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId"
+        },
+        "addChangelog": true
+    },
+    "orcid_tokens": {
+        "source": "cm_orcid_tokens",
+        "displayField": "id",
+        "cache": ["orcid_identifier", "orcid_source_id"],
+        "addChangelog": true
     }
 }
