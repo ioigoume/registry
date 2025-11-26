@@ -31,10 +31,11 @@ namespace Transmogrify\Lib\Traits;
 
 use App\Lib\Enum\PetitionStatusEnum;
 use Cake\ORM\TableRegistry;
+use Cake\Utility\Inflector;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Transmogrify\Lib\Util\RawSqlQueries;
-use Cake\Utility\Inflector;
+use \App\Lib\Enum\MatchStrategyEnum;
 
 /**
  * Encapsulates all type mapping logic and helpers (map_type + specific wrappers).
@@ -175,13 +176,21 @@ trait TypeMapperTrait
    */
   protected function mapAffiliationType(array $row, ?int $coId = null): ?int
   {
+    $type = 'affiliation';
+    if (isset($row['default_affiliation'])) {
+      $type = 'default_affiliation';
+    } else if (isset($row['sync_affiliation'])) {
+      $type = 'sync_affiliation';
+    }
+
     return $this->mapType(
       $row,
       'PersonRoles.affiliation_type',
         $coId ?? $this->findCoId($row),
-      'affiliation'
+      $type
     );
   }
+
 
   /**
    * Map v4 External Identity Source plugin name to v5 plugin model path.
@@ -254,7 +263,17 @@ trait TypeMapperTrait
    */
   protected function mapEmailType(array $row): ?int
   {
-    return $this->mapType($row, 'EmailAddresses.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['match_type']) && $row['match_strategy'] === MatchStrategyEnum::EmailAddress) {
+      $type = 'match_type';
+    }
+
+    return $this->mapType(
+      $row,
+      'EmailAddresses.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 
   /**
@@ -332,7 +351,19 @@ trait TypeMapperTrait
    */
   protected function mapIdentifierType(array $row): ?int
   {
-    return $this->mapType($row, 'Identifiers.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['sync_identifier_type'])) {
+      $type = 'sync_identifier_type';
+    } else if (isset($row['match_type']) && $row['match_strategy'] === MatchStrategyEnum::Identifier) {
+      $type = 'match_type';
+    }
+
+    return $this->mapType(
+      $row,
+      'Identifiers.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 
 

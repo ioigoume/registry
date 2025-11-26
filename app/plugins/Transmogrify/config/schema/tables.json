@@ -629,5 +629,35 @@
         "displayField": "id",
         "cache": ["orcid_identifier", "orcid_source_id"],
         "addChangelog": true
+    },
+    "env_sources": {
+        "source": "cm_env_sources",
+        "displayField": "id",
+        "addChangelog": true,
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "duplicate_mode": null,
+            "redirect_on_duplicate": "redirect_on_duplicate",
+            "sp_type": "sp_mode",
+            "default_affiliation_type_id": "&mapAffiliationType",
+            "default_affiliation": null,
+            "address_type_id": "&mapToDefaultAddressTypeId",
+            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
+            "name_type_id": "&mapToDefaultNameTypeId",
+            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId",
+            "env_o": "env_organization",
+            "env_ou": "env_department",
+            "env_identifier_eppn_login": null,
+            "env_identifier_eptid_login": null,
+            "env_identifier_epuid_login": null,
+            "env_identifier_oidcsub_login": null,
+            "env_identifier_orcid": null,
+            "env_identifier_orcid_login": null,
+            "env_identifier_samlpairwiseid_login": null,
+            "env_identifier_samlsubjectid_login": null,
+            "env_identifier_sorid": "env_identifier_sourcekey",
+            "env_identifier_sorid_login": null,
+            "env_identifier_network_login": null
+        }
     }
 }

@@ -212,6 +212,18 @@ trait CacheTrait
     return $personId !== null ? $this->getCoIdFromPersonId($personId) : null;
   }
 
+    /**
+     * Resolve a CO ID starting from an External Identity Source (or legacy OrgIdentitySource) ID via cache.
+     *
+     * @param int $externalIdentitySourceId
+     * @return int|null
+     */
+    private function getCoIdFromExternalIdentitySourceId(int $externalIdentitySourceId): ?int
+    {
+        $coId = $this->cache['external_identity_sources']['id'][$externalIdentitySourceId]['co_id'] ?? null;
+        return $coId !== null ? (int)$coId : null;
+    }
+
   /**
    * Resolve a CO ID from a Match Server ID via cache.
    *
