@@ -31,6 +31,7 @@ namespace Transmogrify\Lib\Traits;
 
 use App\Lib\Enum\PetitionStatusEnum;
 use Cake\ORM\TableRegistry;
+use Cake\Utility\Hash;
 use Cake\Utility\Inflector;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -189,6 +190,54 @@ trait TypeMapperTrait
         $coId ?? $this->findCoId($row),
       $type
     );
+  }
+
+
+  /**
+   * Map API User ID to corresponding CO ID
+   *
+   * @param array $row Row data containing api_user_id
+   * @return int|null  Mapped CO ID or null if not found
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapCoIdFromApiUserId(array $row): ?int {
+    return $this->getCoIdFromApiUserId($row['api_user_id']);
+  }
+
+
+  /**
+   * Maps organization identity source ID to API ID using cached API data.
+   *
+   * Looks up API ID from cached API data based on the organization identity source ID.
+   * Returns null if cache is empty or mapping not found.
+   *
+   * @param array $row Row data containing org_identity_source_id
+   * @return int|null Mapped API ID or null if not found
+   * @since COmanage Registry v5.2.0
+   */
+  protected function mapApiIdFromCache(array $row): ?int {
+    $apis = $this->cache['apis'] ?? null;
+    
+    if ($apis === null) {
+      return null;
+    }
+    
+    $orgIdentitySourceId = $row['org_identity_source_id'] ?? $row["external_identity_source_id"] ?? null;
+    
+    if ($orgIdentitySourceId === null) {
+      null;
+    }
+
+    // [id.<api_id>.org_identity_source_id] => <org_identity_source_id>
+    $flattenedApis = Hash::flatten($apis);
+    $key = array_search($orgIdentitySourceId, $flattenedApis, true);
+
+    if ($key === false) {
+      return null;
+    }
+
+    $parts = explode('.', $key);
+    return (int)$parts[1] ?? null;
   }
 
 

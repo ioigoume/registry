@@ -89,6 +89,7 @@
         "source": "cm_api_users",
         "displayField": "username",
         "booleans": ["privileged"],
+        "cache": ["co_id"],
         "fieldMap": {
             "password": "api_key"
         }
@@ -100,6 +101,7 @@
     },
     "servers": {
         "source": "cm_servers",
+        "plugin": "CoreServer",
         "displayField": "description",
         "addChangelog": true,
         "cache": ["co_id", "status"],
@@ -110,6 +112,7 @@
     },
     "http_servers": {
         "source": "cm_http_servers",
+        "plugin": "CoreServer",
         "displayField": "serverurl",
         "addChangelog": true,
         "booleans": [
@@ -125,6 +128,7 @@
     },
     "oauth2_servers": {
         "source": "cm_oauth2_servers",
+        "plugin": "CoreServer",
         "displayField": "serverurl",
         "addChangelog": true,
         "cache": ["server_id"],
@@ -136,6 +140,7 @@
     },
     "sql_servers": {
         "source": "cm_sql_servers",
+        "plugin": "CoreServer",
         "displayField": "hostname",
         "cache": ["server_id"],
         "addChangelog": true,
@@ -145,6 +150,7 @@
     },
     "match_servers": {
         "source": "cm_match_servers",
+        "plugin": "CoreServer",
         "displayField": "username",
         "addChangelog": true,
         "booleans": [
@@ -162,6 +168,7 @@
     "match_server_attributes": {
         "source": "cm_match_server_attributes",
         "displayField": "attribute",
+        "plugin": "CoreServer",
         "addChangelog": true,
         "booleans": [
             "required"
@@ -182,6 +189,129 @@
             "message_body_html": "body_html",
             "co_message_template_id": "message_template_id"
         }
+    },
+    "pipelines": {
+        "source": "cm_co_pipelines",
+        "displayField": "description",
+        "cache": ["co_id"],
+        "fieldMap": {
+            "name": "description",
+            "sync_on_add": null,
+            "sync_on_update": null,
+            "sync_on_delete": null,
+            "sync_coperson_status": null,
+            "sync_coperson_attributes": null,
+            "create_role": null,
+            "match_type": null,
+            "sync_affiliation": null,
+            "sync_identifier_type": null,
+            "sync_affiliation_type_id": "&mapAffiliationType",
+            "sync_identifier_type_id": "&mapIdentifierType",
+            "match_identifier_type_id": "&mapIdentifierType",
+            "match_email_address_type_id": "&mapEmailType",
+            "establish_clusters": null,
+            "co_enrollment_flow_id": null,
+            "co_pipeline_id": "pipeline_id"
+        }
+    },
+    "external_identity_sources": {
+        "source": "cm_org_identity_sources",
+        "displayField": "description",
+        "booleans": ["hash_source_record"],
+        "cache": ["co_id"],
+        "fieldMap": {
+            "plugin": "&mapExternalIdentitySourcePlugin",
+            "co_pipeline_id": "pipeline_id",
+            "sync_mode": null,
+            "sync_query_mismatch_mode": null,
+            "sync_query_skip_known": null,
+            "sync_on_user_login": null,
+            "eppn_identifier_type": null,
+            "eppn_suffix": null,
+            "org_identity_source_id": "external_identity_source_id"
+        }
+    },
+    "orcid_sources": {
+        "source": "cm_orcid_sources",
+        "displayField": "id",
+        "plugin": "OrcidSource",
+        "booleans": [
+            "scope_inherit"
+        ],
+        "cache": ["external_identity_source_id", "server_id"],
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "default_affiliation_type_id": "&mapToDefaultAffiliationTypeId",
+            "address_type_id": "&mapToDefaultAddressTypeId",
+            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
+            "name_type_id": "&mapToDefaultNameTypeId",
+            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId"
+        },
+        "addChangelog": true
+    },
+    "orcid_tokens": {
+        "source": "cm_orcid_tokens",
+        "displayField": "id",
+        "plugin": "OrcidSource",
+        "cache": ["orcid_identifier", "orcid_source_id"],
+        "addChangelog": true
+    },
+    "env_sources": {
+        "source": "cm_env_sources",
+        "plugin": "EnvSource",
+        "displayField": "id",
+        "addChangelog": true,
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "duplicate_mode": null,
+            "redirect_on_duplicate": "redirect_on_duplicate",
+            "sp_type": "sp_mode",
+            "default_affiliation_type_id": "&mapAffiliationType",
+            "default_affiliation": null,
+            "address_type_id": "&mapToDefaultAddressTypeId",
+            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
+            "name_type_id": "&mapToDefaultNameTypeId",
+            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId",
+            "env_o": "env_organization",
+            "env_ou": "env_department",
+            "env_identifier_eppn_login": null,
+            "env_identifier_eptid_login": null,
+            "env_identifier_epuid_login": null,
+            "env_identifier_oidcsub_login": null,
+            "env_identifier_orcid": null,
+            "env_identifier_orcid_login": null,
+            "env_identifier_samlpairwiseid_login": null,
+            "env_identifier_samlsubjectid_login": null,
+            "env_identifier_sorid": "env_identifier_sourcekey",
+            "env_identifier_sorid_login": null,
+            "env_identifier_network_login": null
+        }
+    },
+    "api_sources": {
+        "source": "cm_api_sources",
+        "plugin": "ApiConnector",
+        "displayField": "id",
+        "postRow": "createApiForApiSource",
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "api_user_id": null,
+            "poll_mode": null,
+            "kafka_server_id": null
+        },
+        "addChangelog": true
+    },
+    "api_source_endpoints": {
+        "source": "cm_api_sources",
+        "plugin": "ApiConnector",
+        "displayField": "id",
+        "fieldMap": {
+            "org_identity_source_id": "external_identity_source_id",
+            "api_id": "&mapApiIdFromCache",
+            "api_user_id": null,
+            "poll_mode": null,
+            "kafka_server_id": null
+        },
+        "addChangelog": true
     },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
@@ -551,47 +681,6 @@
         },
         "addChangelog": true
     },
-    "pipelines": {
-        "source": "cm_co_pipelines",
-        "displayField": "description",
-        "cache": ["co_id"],
-        "fieldMap": {
-            "name": "description",
-            "sync_on_add": null,
-            "sync_on_update": null,
-            "sync_on_delete": null,
-            "sync_coperson_status": null,
-            "sync_coperson_attributes": null,
-            "create_role": null,
-            "match_type": null,
-            "sync_affiliation": null,
-            "sync_identifier_type": null,
-            "sync_affiliation_type_id": "&mapAffiliationType",
-            "sync_identifier_type_id": "&mapIdentifierType",
-            "match_identifier_type_id": "&mapIdentifierType",
-            "match_email_address_type_id": "&mapEmailType",
-            "establish_clusters": null,
-            "co_enrollment_flow_id": null,
-            "co_pipeline_id": "pipeline_id"
-        }
-    },
-    "external_identity_sources": {
-        "source": "cm_org_identity_sources",
-        "displayField": "description",
-        "booleans": ["hash_source_record"],
-        "cache": ["co_id"],
-        "fieldMap": {
-            "plugin": "&mapExternalIdentitySourcePlugin",
-            "co_pipeline_id": "pipeline_id",
-            "sync_mode": null,
-            "sync_query_mismatch_mode": null,
-            "sync_query_skip_known": null,
-            "sync_on_user_login": null,
-            "eppn_identifier_type": null,
-            "eppn_suffix": null,
-            "org_identity_source_id": "external_identity_source_id"
-        }
-    },
     "ext_identity_source_records": {
         "source": "cm_org_identity_source_records",
         "displayField": "id",
@@ -605,59 +694,6 @@
             "co_person_id": "adopted_person_id",
             "reference_identifier": "reference_identifier",
             "org_identity_source_record_id": "ext_identity_source_record_id"
-        }
-    },
-    "orcid_sources": {
-        "source": "cm_orcid_sources",
-        "displayField": "id",
-        "booleans": [
-            "scope_inherit"
-        ],
-        "cache": ["external_identity_source_id", "server_id"],
-        "fieldMap": {
-            "org_identity_source_id": "external_identity_source_id",
-            "default_affiliation_type_id": "&mapToDefaultAffiliationTypeId",
-            "address_type_id": "&mapToDefaultAddressTypeId",
-            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
-            "name_type_id": "&mapToDefaultNameTypeId",
-            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId"
-        },
-        "addChangelog": true
-    },
-    "orcid_tokens": {
-        "source": "cm_orcid_tokens",
-        "displayField": "id",
-        "cache": ["orcid_identifier", "orcid_source_id"],
-        "addChangelog": true
-    },
-    "env_sources": {
-        "source": "cm_env_sources",
-        "displayField": "id",
-        "addChangelog": true,
-        "fieldMap": {
-            "org_identity_source_id": "external_identity_source_id",
-            "duplicate_mode": null,
-            "redirect_on_duplicate": "redirect_on_duplicate",
-            "sp_type": "sp_mode",
-            "default_affiliation_type_id": "&mapAffiliationType",
-            "default_affiliation": null,
-            "address_type_id": "&mapToDefaultAddressTypeId",
-            "email_address_type_id": "&mapToDefaultEmailAddressTypeId",
-            "name_type_id": "&mapToDefaultNameTypeId",
-            "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId",
-            "env_o": "env_organization",
-            "env_ou": "env_department",
-            "env_identifier_eppn_login": null,
-            "env_identifier_eptid_login": null,
-            "env_identifier_epuid_login": null,
-            "env_identifier_oidcsub_login": null,
-            "env_identifier_orcid": null,
-            "env_identifier_orcid_login": null,
-            "env_identifier_samlpairwiseid_login": null,
-            "env_identifier_samlsubjectid_login": null,
-            "env_identifier_sorid": "env_identifier_sourcekey",
-            "env_identifier_sorid_login": null,
-            "env_identifier_network_login": null
         }
     }
 }

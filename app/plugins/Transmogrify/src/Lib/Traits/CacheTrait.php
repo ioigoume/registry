@@ -39,14 +39,93 @@ trait CacheTrait
   protected array $cache = [];
 
   /**
+   * Cache a composite key for a list of fields, pointing to the row ID.
+   *
+   * This is used for entries like ["co_id", "attribute", "value"] where we
+   * want a lookup of the form:
+   *   cache[table]["co_id+attribute+value+"]["2+Identifier.type+eppn+"] = row_id
+   *
+   * @param string $table   Logical table name
+   * @param array  $row     Current row data
+   * @param array  $fields  List of field names that form the composite key
+   * @return void
+   */
+  protected function cacheCompositeKey(string $table, array $row, array $fields): void
+  {
+    // This is a list of fields, create a composite key that point to the row ID
+    $label = "";
+    $key = "";
+
+    foreach ($fields as $subfield) {
+      // eg: co_id+attribute+value+
+      $label .= $subfield . "+";
+
+      // eg: 2+Identifier.type+eppn+
+      $value = $row[$subfield] ?? '';
+      $key .= $value . "+";
+    }
+
+    $this->cache[$table][$label] ??= [];
+    if (isset($row['id'])) {
+      $this->cache[$table][$label][$key] = $row['id'];
+    }
+  }
+
+  /**
+   * Cache a simple field value under the row ID bucket (with merge semantics).
+   *
+   * If the id is missing, this is a no-op.
+   *
+   * @param string $table Logical table name
+   * @param array  $row   Current row data
+   * @param string $field Field name to cache
+   * @return void
+   */
+  protected function cacheFieldById(string $table, array $row, string $field): void
+  {
+    if (!array_key_exists($field, $row)) {
+      return;
+    }
+
+    $id = $row['id'] ?? null;
+    if ($id === null) {
+      return;
+    }
+
+    // Ensure the id bucket is initialized
+    $this->cache[$table]['id'] ??= [];
+    $this->cache[$table]['id'][$id] ??= [];
+
+    // If a value exists:
+    // - If both existing and incoming are arrays, merge recursively.
+    // - Otherwise, set only when the key is not present to avoid clobbering
+    //   previously injected/nested data (like `enrollment_flow_steps`).
+    if (array_key_exists($field, $this->cache[$table]['id'][$id])) {
+      $existing = $this->cache[$table]['id'][$id][$field];
+      $incoming = $row[$field];
+
+      if (is_array($existing) && is_array($incoming)) {
+        $this->cache[$table]['id'][$id][$field] = array_replace_recursive($existing, $incoming);
+      } else {
+        // Do not overwrite an existing non-array value or structure
+        // If you do want to force an overwrite for specific fields, handle by name here.
+        // e.g., if (in_array($field, ['co_id', ...], true)) { $this->cache[...] = $incoming; }
+      }
+    } else {
+      $this->cache[$table]['id'][$id][$field] = $row[$field];
+    }
+  }
+
+  /**
    * Cache results as configured for the specified table.
    *
    * @since  COmanage Registry v5.0.0
-   * @param  string $table Table to cache
-   * @param  array  $row   Row of table data
+   * @param  string $table    Table to cache
+   * @param  array  $row      Row of table data
+   * @param  array  $orinRow  Original Row of table data
    */
 
-  protected function cacheResults(string $table, array $row): void
+  protected function cacheResults(string $table, array $row, array $orinRow): void
   {
     if (empty($this->tables[$table]['cache'])) {
       return;
@@ -55,52 +134,10 @@ trait CacheTrait
     // Cache the requested fields. For now, at least, we key on row ID only.
     foreach ($this->tables[$table]['cache'] as $field) {
       if (is_array($field)) {
-        // This is a list of fields, create a composite key that point to the row ID
-
-        $label = "";
-        $key = "";
-
-        foreach ($field as $subfield) {
-          // eg: co_id+attribute+value+
-          $label .= $subfield . "+";
-
-          // eg: 2+Identifier.type+eppn+
-          $key .= $row[$subfield] . "+";
-        }
-
-        $this->cache[$table][$label] ??= [];
-        $this->cache[$table][$label][$key] = $row['id'];
+        $this->cacheCompositeKey($table, $row, $field);
       } else {
-        // If the row has the field then map id to the requested field safely.
-        if (array_key_exists($field, $row)) {
-          $id = $row['id'] ?? null;
-          if ($id === null) {
-            continue;
-          }
-
-          // Ensure the id bucket is initialized
-          $this->cache[$table]['id'] ??= [];
-          $this->cache[$table]['id'][$id] ??= [];
-
-          // If a value exists:
-          // - If both existing and incoming are arrays, merge recursively.
-          // - Otherwise, set only when the key is not present to avoid clobbering
-          //   previously injected/nested data (like `enrollment_flow_steps`).
-          if (array_key_exists($field, $this->cache[$table]['id'][$id])) {
-            $existing = $this->cache[$table]['id'][$id][$field];
-            $incoming = $row[$field];
-
-            if (is_array($existing) && is_array($incoming)) {
-              $this->cache[$table]['id'][$id][$field] = array_replace_recursive($existing, $incoming);
-            } else {
-              // Do not overwrite an existing non-array value or structure
-              // If you do want to force an overwrite for specific fields, handle by name here.
-              // e.g., if (in_array($field, ['co_id', ...], true)) { $this->cache[...] = $incoming; }
-            }
-          } else {
-            $this->cache[$table]['id'][$id][$field] = $row[$field];
-          }
-        }
+        $effectiveRow = array_key_exists($field, $row) ? $row : $orinRow;
+        $this->cacheFieldById($table, $effectiveRow, $field);
       }
     }
   }
@@ -135,6 +172,8 @@ trait CacheTrait
 
       isset($row['match_server_id']) => $this->getCoIdFromMatchServer((int)$row['match_server_id']),
 
+      isset($row['api_user_id']) => $this->getCoIdFromApiUserId((int)$row['api_user_id']),
+      
       // Legacy/preRow: org_identity_id follows the same External Identity path
       isset($row['org_identity_id']) => $this->getCoIdFromExternalIdentityId((int)$row['org_identity_id']),
 
@@ -184,6 +223,21 @@ trait CacheTrait
   {
     $personId = $this->cache['external_identities']['id'][$externalIdentityId]['person_id'] ?? null;
     return $personId !== null ? (int)$personId : null;
+  }
+
+  /**
+   * Resolve a CO ID from an API User ID via cache.
+   *
+   * @param int $apiUserId API User ID to resolve
+   * @return int|null CO ID if found, null otherwise
+   * @since COmanage Registry v5.2.0
+   */
+  private function getCoIdFromApiUserId(int $apiUserId): ?int
+  {
+    if (isset($this->cache['api_users']['id'][$apiUserId]['co_id'])) {
+      return (int)$this->cache['api_users']['id'][$apiUserId]['co_id'];
+    }
+    return null;
   }
 
   /**

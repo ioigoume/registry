@@ -29,6 +29,7 @@ declare(strict_types = 1);
 
 namespace Transmogrify\Command;
 
+use App\Lib\Enum\SuspendableStatusEnum;
 use App\Lib\Traits\LabeledLogTrait;
 use App\Lib\Util\DBALConnection;
 use App\Lib\Util\StringUtilities;
@@ -192,6 +193,10 @@ class TransmogrifyCommand extends BaseCommand {
       'help' => 'Use "-" as the replacement for ":" in Standard group names (shorthand when passing a lone "-" is problematic)',
       'boolean' => true
     ]);
+    $parser->addOption('plugin-bootstrap', [
+      'help' => 'Initialize plugin registry and activate non-required plugins (eg, passwords, ssh keys) before transmogrification',
+      'boolean' => true
+    ]);
 
     $parser->setEpilog(__d('command', 'tm.epilog'));
 
@@ -269,6 +274,17 @@ class TransmogrifyCommand extends BaseCommand {
     $pendingSelected = [];
     if (!empty($selected)) {
       $pendingSelected = array_fill_keys($selected, true);
+    }
+
+    // Plugin bootstrap is now optional and controlled by the CLI flag
+    if ($this->args->getOption('plugin-bootstrap')) {
+      try {
+        $this->pluginBootstrap();
+        return BaseCommand::CODE_SUCCESS;
+      } catch (\Throwable $e) {
+        $this->cmdPrinter?->error('Plugin bootstrap failed: ' . $e->getMessage());
+        return BaseCommand::CODE_ERROR;
+      }
     }
 
     foreach(array_keys($this->tables) as $t) {
@@ -660,6 +676,94 @@ class TransmogrifyCommand extends BaseCommand {
     }
     return null;
   }
+
+  /**
+   * Bootstrap plugin state for transmogrification when requested via --plugin-bootstrap:
+   *  - Ensure the Plugins table is in sync with plugins on disk.
+   *  - Activate any plugins that are referenced in tables.json (via the "plugin" key),
+   *    if they are present but currently suspended.
+   *
+   * For a table entry like:
+   *   "servers": { "plugin": "CoreServer", ... }
+   * the corresponding model will be "CoreServer.Servers".
+   *
+   * @return void
+   */
+  protected function pluginBootstrap(): void
+  {
+    $Plugins = TableRegistry::getTableLocator()->get('Plugins');
+
+    $this->cmdPrinter?->info(PHP_EOL . 'Initializing plugin registry for transmogrification...');
+
+    // 1. Make sure the registry reflects what is actually available on disk.
+    $Plugins->syncPluginRegistry();
+
+    // 2. Collect plugins referenced by tables.json via the "plugin" key.
+    //    We also compute the full model path "Plugin.TableClass" for logging.
+    $referencedPlugins = []; // [pluginName => true]
+    $pluginModels = [];      // [pluginName => [fullModelName1, fullModelName2, ...]]
+
+    foreach ($this->tables as $tableName => $cfg) {
+      if (empty($cfg['plugin']) || !is_string($cfg['plugin'])) {
+        continue;
+      }
+
+      $pluginName = $cfg['plugin'];
+      $referencedPlugins[$pluginName] = true;
+
+      $tableClass = Inflector::classify($tableName); // eg "servers" -> "Servers"
+      $fullModel = $pluginName . '.' . $tableClass;
+
+      if (!isset($pluginModels[$pluginName])) {
+        $pluginModels[$pluginName] = [];
+      }
+      $pluginModels[$pluginName][] = $fullModel;
+    }
+
+    if (empty($referencedPlugins)) {
+      $this->cmdPrinter?->info('No plugins referenced in tables.json; plugin bootstrap skipped.' . PHP_EOL);
+      return;
+    }
+
+    $this->cmdPrinter?->verbose('Plugins referenced in tables.json:');
+    foreach ($pluginModels as $pluginName => $models) {
+      $this->cmdPrinter?->verbose(sprintf(
+        '  - %s (%s)',
+        $pluginName,
+        implode(', ', array_unique($models))
+      ));
+    }
+
+    // 3. Ensure each referenced plugin exists and is active.
+    foreach (array_keys($referencedPlugins) as $pluginName) {
+      $plugin = $Plugins->find()
+        ->where(['plugin' => $pluginName])
+        ->first();
+
+      if ($plugin === null) {
+        $this->cmdPrinter?->warning(sprintf(
+          'Plugin "%s" is referenced in tables.json but not registered in Plugins table.',
+          $pluginName
+        ));
+        continue;
+      }
+
+      if ($plugin->status === SuspendableStatusEnum::Active) {
+        continue;
+      }
+
+      $this->cmdPrinter?->info(sprintf(
+        'Activating plugin "%s" referenced in tables.json.',
+        $pluginName
+      ));
+
+      // PluginsTable::activate() will also apply the plugin schema if defined.
+      $Plugins->activate((int)$plugin->id);
+    }
+
+    $this->cmdPrinter?->info('Plugin initialization complete.' . PHP_EOL);
+  }
+
 
   /**
    * Check if a table exists in the source database

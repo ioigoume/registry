@@ -318,6 +318,75 @@ trait RowTransformationTrait
   }
 
   /**
+   * Create a core API row for each ApiSource plugin row.
+   *
+   * Intended as a postRow hook for the "api_sources" table.
+   *
+   * @param array $origRow Original cm_api_sources row
+   * @param array $row Inserted api_sources row (already mapped)
+   * @return void
+   * @throws Exception
+   */
+  protected function createApiForApiSource(array $origRow, array $row): void
+  {
+    // We need the target ApiSource ID on the plugin table
+    if (empty($origRow['id'])) {
+      return;
+    }
+    $apiSourceId = (int)$origRow['id'];
+
+    // api_user_id is optional; if missing we can't derive co_id via API user
+    $apiUserId = $origRow['api_user_id'] ?? null;
+    if ($apiUserId === null) {
+      return;
+    }
+
+    // Derive CO ID from api_user_id; may return null if user not mapped
+    $coId = $this->mapCoIdFromApiUserId(['api_user_id' => $apiUserId]);
+    if ($coId === null) {
+      return;
+    }
+
+    $apisTable = $this->outconn->qualifyTableName('apis');
+
+    // Build API row
+    $apiRow = [
+      'co_id'       => $coId,
+      'description' => '(Transmogrify) API Source Plugin',
+      'plugin'      => 'ApiConnector.ApiSourceEndpoints',
+      'status'      => 'A',
+      'api_user_id' => $apiUserId,
+      'created'     => $this->mapNow([]),
+      'modified'    => $this->mapNow([]),
+    ];
+
+    // Apply changelog defaults and boolean normalization
+    $this->populateChangelogDefaults('apis', $apiRow, true);
+    $this->normalizeBooleanFieldsForDb('apis', $apiRow);
+
+    $this->outconn->beginTransaction();
+    try {
+      // Insert into apis and cache mapping for later lookup
+      $this->outconn->insert($apisTable, $apiRow);
+
+      if (!method_exists($this->outconn, 'lastInsertId')) {
+        throw new \RuntimeException('Could not retrieve API ID');
+      }
+      $apiId = (int)$this->outconn->lastInsertId();
+
+      $this->outconn->commit();
+      // Cache relation so mapApiIdFromCache can resolve api_id by source ID
+      $externalSourceId = $row['external_identity_source_id'] ?? $row['org_identity_source_id'] ?? null;
+      if ($externalSourceId !== null) {
+        $this->cache['apis']['id'][$apiId]['org_identity_source_id'] = $externalSourceId;
+      }
+    } catch (\Throwable $e) {
+      $this->outconn->rollBack();
+      throw new \RuntimeException("Failed to create API record for API Source($apiSourceId): " . $e->getMessage());
+    }
+  }
+
+  /**
    * Creates a new enrollment flow step for the given enrollment flow
    *
    * @param array $origRow Original row data from source database
@@ -516,6 +585,7 @@ trait RowTransformationTrait
     $nullableFuncs = [
       'mapAffiliationType',
       'mapHistoricPetitionViewerId',
+      'mapCoIdFromApiUserId',
     ];
 
     // The pipelines table allows the identifier and email types to be null

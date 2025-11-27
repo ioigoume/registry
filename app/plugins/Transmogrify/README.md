@@ -72,11 +72,18 @@ These options come directly from TransmogrifyCommand::buildOptionParser.
 - --groups-colon-replacement STRING
   - Optional: replace ":" with STRING in Standard group names during migration (opt‑in). Use with care; the name "CO" remains invalid and will not be auto‑renamed.
 
+- --plugin-bootstrap
+  - Initialize plugin registry and activate plugins referenced in tables.json.
+  - Runs only the plugin bootstrap step and exits with success; it does not process or migrate any tables.
+  - Transmogrify scans tables.json for tables that declare a "plugin" and activates those plugins if present but suspended (eg, table "servers" with "plugin": "CoreServer" implies model "CoreServer.Servers"). Useful when preparing the deployment for a later migration that depends on plugin-provided models/schemas.
 
 ## Typical usage
 
 - Migrate everything using the default mapping
   - bin/cake transmogrify
+
+- Run only plugin bootstrap (sync plugin registry and activate plugins referenced by tables.json), then exit (no migration)
+  - bin/cake transmogrify --plugin-bootstrap
 
 - Preview environment information
   - bin/cake transmogrify --info
@@ -114,7 +121,7 @@ Hints:
   - You’ll see warnings for rows skipped due to unresolved foreign keys or missing type mappings.
 - Progress UI:
   - A single‑line progress bar updates in place.
-  - Warnings and errors appear under the bar as they happen.
+  - Warnings and errors appear over the bar as they happen.
 
 
 ## Per-table skip prompt
