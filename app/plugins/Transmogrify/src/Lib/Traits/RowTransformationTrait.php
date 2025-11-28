@@ -215,6 +215,15 @@ trait RowTransformationTrait
   /**
    * Map fields that have been renamed from Registry Classic to Registry PE.
    *
+   * IMPORTANT!!!
+   *
+   * When mapping legacy type fields, call the function-based mapper (eg, &map...Type) before configuring null
+   * for the old column name. The mapper still needs the original source column value, and performNoMapping()
+   * will unset that column once it sees a null mapping. In other words, always place the null mapping for
+   * the old column after the new field’s function mapping so the mapper can read the legacy value
+   * before it is removed.
+   * In general, keep all the `unset`, the keys with value null, at the bottom of the tables.json configuration
+   *
    * @since  COmanage Registry v5.0.0
    * @param  string $table Table Name
    * @param  array  $row   Row of attributes, fixed in place

@@ -164,7 +164,16 @@ trait TypeMapperTrait
    */
   protected function mapAddressType(array $row): ?int
   {
-    return $this->mapType($row, 'Addresses.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['address_type'])) {
+      $type = "address_type";
+    }
+    return $this->mapType(
+      $row,
+      'Addresses.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 
   /**
@@ -182,6 +191,11 @@ trait TypeMapperTrait
       $type = 'default_affiliation';
     } else if (isset($row['sync_affiliation'])) {
       $type = 'sync_affiliation';
+    }
+
+    // No value assigned for the affiliation, return null
+    if (empty($row[$type])) {
+      return null;
     }
 
     return $this->mapType(
@@ -315,6 +329,13 @@ trait TypeMapperTrait
     $type = 'type';
     if (isset($row['match_type']) && $row['match_strategy'] === MatchStrategyEnum::EmailAddress) {
       $type = 'match_type';
+    } else if (isset($row['email_address_type'])) {
+      $type = 'email_address_type';
+    }
+
+    // No value assigned for the email address, return null
+    if (empty($row[$type])) {
+      return null;
     }
 
     return $this->mapType(
@@ -405,6 +426,13 @@ trait TypeMapperTrait
       $type = 'sync_identifier_type';
     } else if (isset($row['match_type']) && $row['match_strategy'] === MatchStrategyEnum::Identifier) {
       $type = 'match_type';
+    } else if (isset($row['identifier_type'])) {
+      $type = 'identifier_type';
+    }
+
+    // No value assigned for the identifier, return null
+    if (empty($row[$type])) {
+      return null;
     }
 
     return $this->mapType(
@@ -549,7 +577,17 @@ trait TypeMapperTrait
    */
   protected function mapNameType(array $row): ?int
   {
-    return $this->mapType($row, 'Names.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['name_type'])) {
+      $type = 'name_type';
+    }
+
+    return $this->mapType(
+      $row,
+      'Names.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 
   /**
@@ -693,6 +731,20 @@ trait TypeMapperTrait
     };
   }
 
+  /**
+   * Get a default Pronoun type ID
+   *
+   * @param array $row Row data containing name type
+   * @return int|null       Mapped type ID
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapPronounsTypeDefault(array $row): ?int
+  {
+    $row['type'] = 'default';
+
+    return $this->mapType($row, 'Pronouns.type', $this->findCoId($row));
+  }
+
 
   /**
    * Map v4 person status codes to v5 StatusEnum values
@@ -758,7 +810,17 @@ trait TypeMapperTrait
    */
   protected function mapTelephoneType(array $row): ?int
   {
-    return $this->mapType($row, 'TelephoneNumbers.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['telephone_number_type'])) {
+      $type = 'telephone_number_type';
+    }
+
+    return $this->mapType(
+      $row,
+      'TelephoneNumbers.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 
   /**
@@ -784,8 +846,8 @@ trait TypeMapperTrait
     $key = $coId . "+" . $type . "+" . $value . "+";
     if(empty($this->cache['types']['co_id+attribute+value+'][$key])) {
       if (
-        !isset($this->cache['cos'][$coId])
-        || ($this->cache['cos'][$coId]['status'] && in_array($this->cache['cos'][$coId]['status'], ['TR']))
+        !isset($this->cache['cos']['id'][$coId])
+        || ($this->cache['cos']['id'][$coId]['status'] && in_array($this->cache['cos']['id'][$coId]['status'], ['TR']))
       ) {
         // This CO has been deleted, so we can't map the type. We will return null
         return null;
@@ -804,6 +866,16 @@ trait TypeMapperTrait
    */
   protected function mapUrlType(array $row): ?int
   {
-    return $this->mapType($row, 'Urls.type', $this->findCoId($row));
+    $type = 'type';
+    if (isset($row['url_type'])) {
+      $type = 'url_type';
+    }
+
+    return $this->mapType(
+      $row,
+      'Urls.type',
+      $this->findCoId($row),
+      $type
+    );
   }
 }

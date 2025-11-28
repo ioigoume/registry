@@ -236,6 +236,28 @@ trait ManageDefaultsTrait
     foreach(array_keys($this->cache['cos']['id']) as $coId) {
       $Types->addDefault($coId, 'Pronouns.type');
     }
+
+    // After inserting the default Pronoun types, populate the type cache so that
+    // subsequent calls to mapType() for Pronouns.type can resolve the IDs.
+    $pronounTypes = $Types->find()
+      ->where([
+        'attribute' => 'Pronouns.type',
+        'co_id IN'  => array_keys($this->cache['cos']['id']),
+      ])
+      ->all();
+
+    foreach ($pronounTypes as $type) {
+      $row = [
+        'id'        => $type->id,
+        'co_id'     => $type->co_id,
+        'attribute' => $type->attribute,
+        'value'     => $type->value,
+      ];
+
+      // This will populate:
+      // $this->cache['types']['co_id+attribute+value+']["<co>+Pronouns.type+<value>+"] = <id>
+      $this->cacheCompositeKey('types', $row, ['co_id', 'attribute', 'value']);
+    }
   }
 
   /**

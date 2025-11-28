@@ -287,7 +287,8 @@ class TransmogrifyCommand extends BaseCommand {
       }
     }
 
-    foreach(array_keys($this->tables) as $t) {
+    $allTables = array_keys($this->tables);
+    foreach ($allTables as $t) {
       // Check per-table skip configuration and optionally prompt user
       $canSkipCfg = $this->tables[$t]['canSkip'] ?? null;
       if (filter_var($canSkipCfg, FILTER_VALIDATE_BOOLEAN)) {
@@ -327,7 +328,7 @@ class TransmogrifyCommand extends BaseCommand {
        **/
 
       // Check if source table exists and warn if not present
-      if(!empty($this->tables[$t]['source'])) {
+      if (!empty($this->tables[$t]['source'])) {
         $src = $this->tables[$t]['source'];
         if (!$this->tableExists($src)) {
           $this->cmdPrinter->warning("Source table '$src' does not exist in source database, skipping table '$t'");
@@ -336,7 +337,7 @@ class TransmogrifyCommand extends BaseCommand {
       }
 
       // Skip a table if already contains data
-      if($Model->find()->count() > 0) {
+      if ($Model->find()->count() > 0) {
         $outboundTableEmpty = false;
         $this->cmdPrinter->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
       }
@@ -354,14 +355,14 @@ class TransmogrifyCommand extends BaseCommand {
 
       // Mark the table as skipped if it is not empty and not selected
       $this->cache['skipInsert'][$outboundQualifiedTableName] = !$outboundTableEmpty || $skipTableTransmogrification;
-
+      $this->cache['current'] = $outboundQualifiedTableName;
       /*
        * End of checks
        */
 
 
       // Configure sequence ID for the target table
-      if(!RawSqlQueries::setSequenceId(
+      if (!RawSqlQueries::setSequenceId(
         $this->inconn,
         $this->outconn,
         $this->tables[$t]['source'],
@@ -376,7 +377,7 @@ class TransmogrifyCommand extends BaseCommand {
       $this->runPreTableHook($t);
 
       // Step 8: Build and execute query to fetch all source records
-      $insql = match(true) {
+      $insql = match (true) {
         !empty($this->tables[$t]['sqlSelect']) => $this->runSqlSelectHook($t, $inboundQualifiedTableName),
         default => RawSqlQueries::buildSelectAllOrderedById($inboundQualifiedTableName)
       };
@@ -402,8 +403,9 @@ class TransmogrifyCommand extends BaseCommand {
       $this->cache['warns'] = 0;
 
       while ($row = $stmt->fetchAssociative()) {
-        if(!empty($row[ $this->tables[$t]['displayField'] ])) {
-          $this->cmdPrinter->verbose("$t " . $row[ $this->tables[$t]['displayField'] ]);
+        if (!empty($row[$this->tables[$t]['displayField']])) {
+          $displayMessage = "$t " . $row[$this->tables[$t]['displayField']];
+          $this->cmdPrinter->verbose($displayMessage);
         }
 
         try {
@@ -428,7 +430,7 @@ class TransmogrifyCommand extends BaseCommand {
           $this->mapLegacyFieldNames($t, $row);
 
           // Insert the transformed row into the target database
-          if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
+          if ($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
             // Check if a parent record for this row was previously rejected; if so, skip this insert
             if ($this->skipIfRejectedParent(currentTable: $t, row: $row)) {
               continue;
@@ -440,8 +442,8 @@ class TransmogrifyCommand extends BaseCommand {
           }
 
           // Store row data in cache for potential later use
-          $this->cacheResults($t, $row);
-        } catch(ForeignKeyConstraintViolationException $e) {
+          $this->cacheResults($t, $row, $origRow);
+        } catch (ForeignKeyConstraintViolationException $e) {
           // A foreign key associated with this record did not load, so we can't
           // load this record. This can happen, eg, because the source_field_id
           // did not load, perhaps because it was associated with an Org Identity
@@ -453,8 +455,7 @@ class TransmogrifyCommand extends BaseCommand {
           }
           $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . " due to invalid foreign key: " . $e->getMessage());
           $this->cmdPrinter->pause();
-        }
-        catch(\InvalidArgumentException $e) {
+        } catch(\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $this->cache['warns'] += 1;
@@ -464,8 +465,7 @@ class TransmogrifyCommand extends BaseCommand {
           }
           $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . ": " . $e->getMessage());
           $this->cmdPrinter->pause();
-        }
-        catch(\Exception $e) {
+        } catch(\Exception $e) {
           $this->cache['error'] += 1;
           if (isset($row['id'])) {
             $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
@@ -490,7 +490,7 @@ class TransmogrifyCommand extends BaseCommand {
       $this->cmdPrinter->error(sprintf('Errors: %d', $this->cache['error']));
 
       // Execute any post-processing hooks for the table
-      if($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
+      if ($this->cache['skipInsert'][$outboundQualifiedTableName] === false) {
         $this->cmdPrinter->out('Running post-table hook for ' . $t);
         $this->runPostTableHook($t);
       }
@@ -510,7 +510,7 @@ class TransmogrifyCommand extends BaseCommand {
       if (isset($tables[$currentIndex + 1])) {
         $this->cmdPrinter->info("Next table to process: " . $tables[$currentIndex + 1]);
       } else {
-        $this->cmdPrinter->out(PHP_EOL. "Table import complete. Exiting.");
+        $this->cmdPrinter->out(PHP_EOL . "Table import complete. Exiting.");
       }
 
       $this->cmdPrinter->pause();
