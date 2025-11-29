@@ -356,6 +356,17 @@
         },
         "addChangelog": true
     },
+    "authenticators": {
+        "source": "cm_authenticators",
+        "displayField": "description",
+        "cache": ["co_id"],
+        "fieldMap": {
+            "plugin": "&mapAuthenticatorPlugin",
+            "co_message_template_id": "message_template_id"
+        },
+        "addChangelog": true
+    },
+
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",
@@ -370,6 +381,18 @@
             "co_person_id": "person_id",
             "status": "&mapPersonStatus"
         }
+    },
+    "authenticator_statuses": {
+        "source": "cm_authenticator_statuses",
+        "displayField": "id",
+        "booleans": [
+            "locked"
+        ],
+        "cache": ["person_id", "authenticator_id"],
+        "fieldMap": {
+            "co_person_id": "person_id"
+        },
+        "addChangelog": true
     },
     "person_roles": {
         "source": "cm_co_person_roles",
