@@ -608,6 +608,7 @@ trait RowTransformationTrait
     }
   }
 
+
   /**
    * Apply a default value only when the current value is strictly null.
    *

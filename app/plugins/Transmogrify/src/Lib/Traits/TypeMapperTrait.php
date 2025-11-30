@@ -102,7 +102,7 @@ trait TypeMapperTrait
   ];
 
 
-    /**
+  /**
    * Map match attribute types to corresponding model names
    *
    * @var array<string,string>
@@ -201,7 +201,7 @@ trait TypeMapperTrait
     return $this->mapType(
       $row,
       'PersonRoles.affiliation_type',
-        $coId ?? $this->findCoId($row),
+      $coId ?? $this->findCoId($row),
       $type
     );
   }
@@ -231,13 +231,13 @@ trait TypeMapperTrait
    */
   protected function mapApiIdFromCache(array $row): ?int {
     $apis = $this->cache['apis'] ?? null;
-    
+
     if ($apis === null) {
       return null;
     }
-    
+
     $orgIdentitySourceId = $row['org_identity_source_id'] ?? $row["external_identity_source_id"] ?? null;
-    
+
     if ($orgIdentitySourceId === null) {
       null;
     }
@@ -597,6 +597,7 @@ trait TypeMapperTrait
     }
   }
 
+
   /**
    * Map name type to corresponding type ID
    *
@@ -759,6 +760,7 @@ trait TypeMapperTrait
       default => PetitionStatusEnum::Terminated,
     };
   }
+
 
   /**
    * Get a default Pronoun type ID

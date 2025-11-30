@@ -372,6 +372,21 @@
         "cache": ["authenticator_id"],
         "addChangelog": true
     },
+    "password_authenticators": {
+        "source": "cm_password_authenticators",
+        "displayField": "id",
+        "plugin": "PasswordAuthenticator",
+        "cache": ["authenticator_id"],
+        "booleans": [
+            "format_crypt_php",
+            "format_plaintext",
+            "format_sha1_ldap"
+        ],
+        "fieldMap": {
+            "password_source": "source_mode"
+        },
+        "addChangelog": true
+    },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",
@@ -405,6 +420,16 @@
         "cache": ["person_id", "ssh_key_authenticator_id"],
         "fieldMap": {
             "co_person_id": "person_id"
+        }
+    },
+    "passwords": {
+        "source": "cm_passwords",
+        "displayField": "id",
+        "plugin": "PasswordAuthenticator",
+        "cache": ["person_id", "password_authenticator_id"],
+        "fieldMap": {
+            "co_person_id": "person_id",
+            "password_type": "type"
         }
     },
     "person_roles": {
