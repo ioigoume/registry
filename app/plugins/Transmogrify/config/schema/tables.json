@@ -366,7 +366,12 @@
         },
         "addChangelog": true
     },
-
+    "ssh_key_authenticators": {
+        "source": "cm_ssh_key_authenticators",
+        "displayField": "id",
+        "cache": ["authenticator_id"],
+        "addChangelog": true
+    },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",
@@ -393,6 +398,14 @@
             "co_person_id": "person_id"
         },
         "addChangelog": true
+    },
+    "ssh_keys": {
+        "source": "cm_ssh_keys",
+        "displayField": "comment",
+        "cache": ["person_id", "ssh_key_authenticator_id"],
+        "fieldMap": {
+            "co_person_id": "person_id"
+        }
     },
     "person_roles": {
         "source": "cm_co_person_roles",
@@ -599,6 +612,7 @@
             "co_person_role_id": "person_role_id",
             "co_group_id": "group_id",
             "org_identity_id": "external_identity_id",
+            "action": "&mapHistoryAction",
             "co_email_list_id": null,
             "co_service_id": null
         }
