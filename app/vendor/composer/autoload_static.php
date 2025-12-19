@@ -43,13 +43,14 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
     );
 
     public static $prefixLengthsPsr4 = array (
-        'T' => 
+        'T' =>
         array (
             'Twig\\Extra\\Markdown\\' => 20,
             'Twig\\' => 5,
             'TermsAgreer\\' => 12,
+            'Transmogrify\\' => 13,
         ),
-        'S' => 
+        'S' =>
         array (
             'Symfony\\Polyfill\\Php81\\' => 23,
             'Symfony\\Polyfill\\Php80\\' => 23,
@@ -76,11 +77,11 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
             'Seld\\PharUtils\\' => 15,
             'Seld\\JsonLint\\' => 14,
         ),
-        'R' => 
+        'R' =>
         array (
             'React\\Promise\\' => 14,
         ),
-        'P' => 
+        'P' =>
         array (
             'Psy\\' => 4,
             'Psr\\SimpleCache\\' => 16,
@@ -100,46 +101,50 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
             'PHPStan\\PhpDocParser\\' => 21,
             'PHPCSStandards\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\' => 57,
         ),
-        'O' => 
+        'O' =>
         array (
             'OrcidSource\\Test\\' => 17,
             'OrcidSource\\' => 12,
         ),
-        'M' => 
+        'M' =>
         array (
             'Migrations\\' => 11,
             'Masterminds\\' => 12,
             'MabeEnum\\' => 9,
             'M1\\Env\\' => 7,
         ),
-        'L' => 
+        'L' =>
         array (
             'League\\Uri\\' => 11,
             'League\\Container\\' => 17,
             'Laminas\\HttpHandlerRunner\\' => 26,
             'Laminas\\Diactoros\\' => 18,
         ),
-        'K' => 
+        'K' =>
         array (
             'KerberosConnector\\Test\\' => 23,
             'KerberosConnector\\' => 18,
         ),
-        'J' => 
+        'J' =>
         array (
             'JsonSchema\\' => 11,
             'Jasny\\Twig\\' => 11,
         ),
-        'F' => 
+        'H' =>
+        array (
+            'HistoricPetitionViewer\\' => 23,
+        ),
+        'F' =>
         array (
             'FileConnector\\Test\\' => 19,
             'FileConnector\\' => 14,
         ),
-        'E' => 
+        'E' =>
         array (
             'EnvSource\\Test\\' => 15,
             'EnvSource\\' => 10,
         ),
-        'D' => 
+        'D' =>
         array (
             'Doctrine\\SqlFormatter\\' => 22,
             'Doctrine\\Deprecations\\' => 22,
@@ -149,7 +154,7 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
             'DeepCopy\\' => 9,
             'DebugKit\\' => 9,
         ),
-        'C' => 
+        'C' =>
         array (
             'CoreServer\\Test\\' => 16,
             'CoreServer\\' => 11,
@@ -176,12 +181,12 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
             'Cake\\' => 5,
             'CakePHP\\' => 8,
         ),
-        'B' => 
+        'B' =>
         array (
             'Brick\\VarExporter\\' => 18,
             'Bake\\' => 5,
         ),
-        'A' => 
+        'A' =>
         array (
             'Authentication\\' => 15,
             'App\\Test\\' => 9,
@@ -192,419 +197,433 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
     );
 
     public static $prefixDirsPsr4 = array (
-        'Twig\\Extra\\Markdown\\' => 
+        'Twig\\Extra\\Markdown\\' =>
         array (
             0 => __DIR__ . '/..' . '/twig/markdown-extra',
         ),
-        'Twig\\' => 
+        'Twig\\' =>
         array (
             0 => __DIR__ . '/..' . '/twig/twig/src',
         ),
+<<<<<<< HEAD
         'TermsAgreer\\' => 
         array (
             0 => __DIR__ . '/../..' . '/plugins/TermsAgreer/src',
         ),
         'Symfony\\Polyfill\\Php81\\' => 
+=======
+        'Transmogrify\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/plugins/Transmogrify/src',
+            1 => __DIR__ . '/../..' . '/plugins/Transmogrify/src',
+        ),
+        'Symfony\\Polyfill\\Php81\\' =>
+>>>>>>> b8f82705 (add autoload requirements)
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php81',
         ),
-        'Symfony\\Polyfill\\Php80\\' => 
+        'Symfony\\Polyfill\\Php80\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php80',
         ),
-        'Symfony\\Polyfill\\Php73\\' => 
+        'Symfony\\Polyfill\\Php73\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php73',
         ),
-        'Symfony\\Polyfill\\Mbstring\\' => 
+        'Symfony\\Polyfill\\Mbstring\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-mbstring',
         ),
-        'Symfony\\Polyfill\\Intl\\Normalizer\\' => 
+        'Symfony\\Polyfill\\Intl\\Normalizer\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-intl-normalizer',
         ),
-        'Symfony\\Polyfill\\Intl\\Grapheme\\' => 
+        'Symfony\\Polyfill\\Intl\\Grapheme\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-intl-grapheme',
         ),
-        'Symfony\\Polyfill\\Ctype\\' => 
+        'Symfony\\Polyfill\\Ctype\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-ctype',
         ),
-        'Symfony\\Contracts\\Service\\' => 
+        'Symfony\\Contracts\\Service\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/service-contracts',
         ),
-        'Symfony\\Component\\VarDumper\\' => 
+        'Symfony\\Component\\VarDumper\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/var-dumper',
         ),
-        'Symfony\\Component\\String\\' => 
+        'Symfony\\Component\\String\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/string',
         ),
-        'Symfony\\Component\\Process\\' => 
+        'Symfony\\Component\\Process\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/process',
         ),
-        'Symfony\\Component\\HtmlSanitizer\\' => 
+        'Symfony\\Component\\HtmlSanitizer\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/html-sanitizer',
         ),
-        'Symfony\\Component\\Finder\\' => 
+        'Symfony\\Component\\Finder\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/finder',
         ),
-        'Symfony\\Component\\Filesystem\\' => 
+        'Symfony\\Component\\Filesystem\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/filesystem',
         ),
-        'Symfony\\Component\\Console\\' => 
+        'Symfony\\Component\\Console\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/console',
         ),
-        'Symfony\\Component\\Config\\' => 
+        'Symfony\\Component\\Config\\' =>
         array (
             0 => __DIR__ . '/..' . '/symfony/config',
         ),
-        'SshKeyAuthenticator\\Test\\' => 
+        'SshKeyAuthenticator\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/SshKeyAuthenticator/tests',
         ),
-        'SshKeyAuthenticator\\' => 
+        'SshKeyAuthenticator\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/SshKeyAuthenticator/src',
         ),
-        'SqlConnector\\Test\\' => 
+        'SqlConnector\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/SqlConnector/tests',
         ),
-        'SqlConnector\\' => 
+        'SqlConnector\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/SqlConnector/src',
         ),
-        'SlevomatCodingStandard\\' => 
+        'SlevomatCodingStandard\\' =>
         array (
             0 => __DIR__ . '/..' . '/slevomat/coding-standard/SlevomatCodingStandard',
         ),
-        'Seld\\Signal\\' => 
+        'Seld\\Signal\\' =>
         array (
             0 => __DIR__ . '/..' . '/seld/signal-handler/src',
         ),
-        'Seld\\PharUtils\\' => 
+        'Seld\\PharUtils\\' =>
         array (
             0 => __DIR__ . '/..' . '/seld/phar-utils/src',
         ),
-        'Seld\\JsonLint\\' => 
+        'Seld\\JsonLint\\' =>
         array (
             0 => __DIR__ . '/..' . '/seld/jsonlint/src/Seld/JsonLint',
         ),
-        'React\\Promise\\' => 
+        'React\\Promise\\' =>
         array (
             0 => __DIR__ . '/..' . '/react/promise/src',
         ),
-        'Psy\\' => 
+        'Psy\\' =>
         array (
             0 => __DIR__ . '/..' . '/psy/psysh/src',
         ),
-        'Psr\\SimpleCache\\' => 
+        'Psr\\SimpleCache\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/simple-cache/src',
         ),
-        'Psr\\Log\\' => 
+        'Psr\\Log\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/log/src',
         ),
-        'Psr\\Http\\Server\\' => 
+        'Psr\\Http\\Server\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-server-middleware/src',
             1 => __DIR__ . '/..' . '/psr/http-server-handler/src',
         ),
-        'Psr\\Http\\Message\\' => 
+        'Psr\\Http\\Message\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-factory/src',
             1 => __DIR__ . '/..' . '/psr/http-message/src',
         ),
-        'Psr\\Http\\Client\\' => 
+        'Psr\\Http\\Client\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/http-client/src',
         ),
-        'Psr\\Container\\' => 
+        'Psr\\Container\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/container/src',
         ),
-        'Psr\\Clock\\' => 
+        'Psr\\Clock\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/clock/src',
         ),
-        'Psr\\Cache\\' => 
+        'Psr\\Cache\\' =>
         array (
             0 => __DIR__ . '/..' . '/psr/cache/src',
         ),
-        'PipelineToolkit\\Test\\' => 
+        'PipelineToolkit\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/PipelineToolkit/tests',
         ),
-        'PipelineToolkit\\' => 
+        'PipelineToolkit\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/PipelineToolkit/src',
         ),
-        'PhpParser\\' => 
+        'PhpParser\\' =>
         array (
             0 => __DIR__ . '/..' . '/nikic/php-parser/lib/PhpParser',
         ),
-        'Phinx\\' => 
+        'Phinx\\' =>
         array (
             0 => __DIR__ . '/..' . '/robmorgan/phinx/src/Phinx',
         ),
-        'PasswordAuthenticator\\Test\\' => 
+        'PasswordAuthenticator\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/PasswordAuthenticator/tests',
         ),
-        'PasswordAuthenticator\\' => 
+        'PasswordAuthenticator\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/PasswordAuthenticator/src',
         ),
-        'PHPStan\\PhpDocParser\\' => 
+        'PHPStan\\PhpDocParser\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpstan/phpdoc-parser/src',
         ),
-        'PHPCSStandards\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\' => 
+        'PHPCSStandards\\Composer\\Plugin\\Installers\\PHPCodeSniffer\\' =>
         array (
             0 => __DIR__ . '/..' . '/dealerdirect/phpcodesniffer-composer-installer/src',
         ),
-        'OrcidSource\\Test\\' => 
+        'OrcidSource\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/OrcidSource/tests',
         ),
-        'OrcidSource\\' => 
+        'OrcidSource\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/OrcidSource/src',
         ),
-        'Migrations\\' => 
+        'Migrations\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/migrations/src',
         ),
-        'Masterminds\\' => 
+        'Masterminds\\' =>
         array (
             0 => __DIR__ . '/..' . '/masterminds/html5/src',
         ),
-        'MabeEnum\\' => 
+        'MabeEnum\\' =>
         array (
             0 => __DIR__ . '/..' . '/marc-mabe/php-enum/src',
         ),
-        'M1\\Env\\' => 
+        'M1\\Env\\' =>
         array (
             0 => __DIR__ . '/..' . '/m1/env/src',
         ),
-        'League\\Uri\\' => 
+        'League\\Uri\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/uri',
             1 => __DIR__ . '/..' . '/league/uri-interfaces',
         ),
-        'League\\Container\\' => 
+        'League\\Container\\' =>
         array (
             0 => __DIR__ . '/..' . '/league/container/src',
         ),
-        'Laminas\\HttpHandlerRunner\\' => 
+        'Laminas\\HttpHandlerRunner\\' =>
         array (
             0 => __DIR__ . '/..' . '/laminas/laminas-httphandlerrunner/src',
         ),
-        'Laminas\\Diactoros\\' => 
+        'Laminas\\Diactoros\\' =>
         array (
             0 => __DIR__ . '/..' . '/laminas/laminas-diactoros/src',
         ),
-        'KerberosConnector\\Test\\' => 
+        'KerberosConnector\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/KerberosConnector/tests',
         ),
-        'KerberosConnector\\' => 
+        'KerberosConnector\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/KerberosConnector/src',
         ),
-        'JsonSchema\\' => 
+        'JsonSchema\\' =>
         array (
             0 => __DIR__ . '/..' . '/justinrainbow/json-schema/src/JsonSchema',
         ),
-        'Jasny\\Twig\\' => 
+        'Jasny\\Twig\\' =>
         array (
             0 => __DIR__ . '/..' . '/jasny/twig-extensions/src',
         ),
-        'FileConnector\\Test\\' => 
+        'HistoricPetitionViewer\\' =>
+        array (
+            0 => __DIR__ . '/../..' . '/plugins/HistoricPetitionViewer/src',
+            1 => __DIR__ . '/../..' . '/plugins/HistoricPetitionViewer/src',
+        ),
+        'FileConnector\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/FileConnector/tests',
         ),
-        'FileConnector\\' => 
+        'FileConnector\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/FileConnector/src',
         ),
-        'EnvSource\\Test\\' => 
+        'EnvSource\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/EnvSource/tests',
         ),
-        'EnvSource\\' => 
+        'EnvSource\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/EnvSource/src',
         ),
-        'Doctrine\\SqlFormatter\\' => 
+        'Doctrine\\SqlFormatter\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/sql-formatter/src',
         ),
-        'Doctrine\\Deprecations\\' => 
+        'Doctrine\\Deprecations\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/deprecations/src',
         ),
-        'Doctrine\\DBAL\\' => 
+        'Doctrine\\DBAL\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/dbal/src',
         ),
-        'Doctrine\\Common\\' => 
+        'Doctrine\\Common\\' =>
         array (
             0 => __DIR__ . '/..' . '/doctrine/event-manager/src',
         ),
-        'Detection\\' => 
+        'Detection\\' =>
         array (
             0 => __DIR__ . '/..' . '/mobiledetect/mobiledetectlib/src',
         ),
-        'DeepCopy\\' => 
+        'DeepCopy\\' =>
         array (
             0 => __DIR__ . '/..' . '/myclabs/deep-copy/src/DeepCopy',
         ),
-        'DebugKit\\' => 
+        'DebugKit\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/debug_kit/src',
         ),
-        'CoreServer\\Test\\' => 
+        'CoreServer\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreServer/tests',
         ),
-        'CoreServer\\' => 
+        'CoreServer\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreServer/src',
         ),
-        'CoreJob\\Test\\' => 
+        'CoreJob\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreJob/tests',
         ),
-        'CoreJob\\' => 
+        'CoreJob\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreJob/src',
         ),
-        'CoreEnroller\\Test\\' => 
+        'CoreEnroller\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreEnroller/tests',
         ),
-        'CoreEnroller\\' => 
+        'CoreEnroller\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreEnroller/src',
         ),
-        'CoreAssigner\\Test\\' => 
+        'CoreAssigner\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreAssigner/tests',
         ),
-        'CoreAssigner\\' => 
+        'CoreAssigner\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreAssigner/src',
         ),
-        'CoreApi\\Test\\' => 
+        'CoreApi\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreApi/tests',
         ),
-        'CoreApi\\' => 
+        'CoreApi\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/CoreApi/src',
         ),
-        'Composer\\XdebugHandler\\' => 
+        'Composer\\XdebugHandler\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/xdebug-handler/src',
         ),
-        'Composer\\Spdx\\' => 
+        'Composer\\Spdx\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/spdx-licenses/src',
         ),
-        'Composer\\Semver\\' => 
+        'Composer\\Semver\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/semver/src',
         ),
-        'Composer\\Pcre\\' => 
+        'Composer\\Pcre\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/pcre/src',
         ),
-        'Composer\\MetadataMinifier\\' => 
+        'Composer\\MetadataMinifier\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/metadata-minifier/src',
         ),
-        'Composer\\ClassMapGenerator\\' => 
+        'Composer\\ClassMapGenerator\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/class-map-generator/src',
         ),
-        'Composer\\CaBundle\\' => 
+        'Composer\\CaBundle\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/ca-bundle/src',
         ),
-        'Composer\\' => 
+        'Composer\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/composer/src/Composer',
         ),
-        'Cake\\TwigView\\' => 
+        'Cake\\TwigView\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/twig-view/src',
         ),
-        'Cake\\Test\\' => 
+        'Cake\\Test\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/cakephp/tests',
         ),
-        'Cake\\Composer\\' => 
+        'Cake\\Composer\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/plugin-installer/src',
         ),
-        'Cake\\Chronos\\' => 
+        'Cake\\Chronos\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/chronos/src',
         ),
-        'Cake\\' => 
+        'Cake\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/cakephp/src',
         ),
-        'CakePHP\\' => 
+        'CakePHP\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/cakephp-codesniffer/CakePHP',
         ),
-        'Brick\\VarExporter\\' => 
+        'Brick\\VarExporter\\' =>
         array (
             0 => __DIR__ . '/..' . '/brick/varexporter/src',
         ),
-        'Bake\\' => 
+        'Bake\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/bake/src',
         ),
-        'Authentication\\' => 
+        'Authentication\\' =>
         array (
             0 => __DIR__ . '/..' . '/cakephp/authentication/src',
         ),
-        'App\\Test\\' => 
+        'App\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/tests',
         ),
-        'App\\' => 
+        'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
         ),
-        'ApiConnector\\Test\\' => 
+        'ApiConnector\\Test\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/ApiConnector/tests',
         ),
-        'ApiConnector\\' => 
+        'ApiConnector\\' =>
         array (
             0 => __DIR__ . '/../..' . '/availableplugins/ApiConnector/src',
         ),
     );
 
     public static $prefixesPsr0 = array (
-        'j' => 
+        'j' =>
         array (
-            'josegonzalez\\Dotenv' => 
+            'josegonzalez\\Dotenv' =>
             array (
                 0 => __DIR__ . '/..' . '/josegonzalez/dotenv/src',
                 1 => __DIR__ . '/..' . '/josegonzalez/dotenv/tests',
