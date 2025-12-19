@@ -455,8 +455,8 @@ class TransmogrifyCommand extends BaseCommand {
             $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           }
           $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . " due to invalid foreign key: " . $e->getMessage());
-          $this->cmdPrinter->pause();
-        } catch(\InvalidArgumentException $e) {
+//          $this->cmdPrinter->pause();
+        } catch (\InvalidArgumentException $e) {
           // If we can't find a value for mapping we skip the record
           // (ie: mapLegacyFieldNames basically requires a successful mapping)
           $this->cache['warns'] += 1;
@@ -465,8 +465,8 @@ class TransmogrifyCommand extends BaseCommand {
             $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
           }
           $this->cmdPrinter->warning("Skipping $t record " . (string)$rowIdLabel . ": " . $e->getMessage());
-          $this->cmdPrinter->pause();
-        } catch(\Exception $e) {
+//          $this->cmdPrinter->pause();
+        } catch (\Exception $e) {
           $this->cache['error'] += 1;
           if (isset($row['id'])) {
             $this->cache['rejected'][$outboundQualifiedTableName][$row['id']] = $row;
