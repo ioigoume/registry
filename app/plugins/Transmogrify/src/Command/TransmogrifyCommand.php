@@ -373,6 +373,7 @@ class TransmogrifyCommand extends BaseCommand {
         return BaseCommand::CODE_ERROR;
       }
 
+
       // Execute any pre-processing hooks for the current table
       $this->runPreTableHook($t);
 

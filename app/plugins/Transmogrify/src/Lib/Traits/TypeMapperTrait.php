@@ -30,6 +30,7 @@ declare(strict_types = 1);
 namespace Transmogrify\Lib\Traits;
 
 use App\Lib\Enum\PetitionStatusEnum;
+use App\Lib\Enum\SyncModeEnum;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Hash;
 use Cake\Utility\Inflector;
@@ -817,6 +818,54 @@ trait TypeMapperTrait
 
     // If it is allowed, just return it
     return $code;
+  }
+
+
+  /**
+   * Maps v4 status/sync_mode combination to v5 status values
+   *
+   * v4:
+   *   - status: 'A' (active) or 'S' (suspended)
+   *   - sync_mode: 'F' (Full), 'M' (Manual), 'Q' (Query), 'U' (Update)
+   *
+   * v5:
+   *   - sync_mode and status are merged into the single "status" column
+   *   - "Active" is no longer a separate thing
+   *   - v4 suspended ('S') becomes v5 Disabled ('X')
+   *
+   * Logic:
+   *   - If v4 status is suspended ('S'), always map to Disabled.
+   *   - Otherwise, copy the sync_mode over:
+   *       F -> Full
+   *       M -> Manual
+   *       U -> Update
+   *       Q -> Disabled (not yet supported; see CFM-372).
+   *
+   * @param array $row Row data containing 'status' and 'sync_mode' fields from v4
+   * @return string|null Mapped v5 status value or null if sync_mode missing/empty
+   * @since COmanage Registry v5.2.0
+   */
+  protected function mapStatusAndSyncToStatus(array $row): ?string
+  {
+    $v4Status   = $row['status']    ?? null;
+    $v4SyncMode = $row['sync_mode'] ?? null;
+
+    // Suspended in v4 becomes Disabled in v5
+    if ($v4Status === 'S') {
+      return SyncModeEnum::Disabled;
+    }
+
+    if ($v4SyncMode === null || $v4SyncMode === '') {
+      return null;
+    }
+
+    return match ($v4SyncMode) {
+      'F' => SyncModeEnum::Full,
+      'M' => SyncModeEnum::Manual,
+      'U' => SyncModeEnum::Update,
+      'Q' => SyncModeEnum::Disabled, // XXX not yet supported; see CFM-372
+      default => null,
+    };
   }
 
 

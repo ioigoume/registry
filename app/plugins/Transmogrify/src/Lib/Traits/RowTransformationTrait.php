@@ -624,6 +624,7 @@ trait RowTransformationTrait
     }
   }
 
+
   /**
    * Rename a field by copying its value to a new key and removing the old key.
    *

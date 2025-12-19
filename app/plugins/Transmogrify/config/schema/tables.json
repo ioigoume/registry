@@ -225,6 +225,7 @@
             "plugin": "&mapExternalIdentitySourcePlugin",
             "co_pipeline_id": "pipeline_id",
             "org_identity_source_id": "external_identity_source_id",
+            "status": "&mapStatusAndSyncToStatus",
             "sync_mode": null,
             "sync_query_mismatch_mode": null,
             "sync_query_skip_known": null,
