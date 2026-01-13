@@ -72,6 +72,9 @@ msgstr "Page {{page}} of {{pages}}, Viewing {{start}}-{{end}} of {{count}}"
 msgid "enrollment.steps"
 msgstr "Enrollment Steps"
 
+msgid "enrollment.steps.plugin"
+msgstr "Plugin: {0}"
+
 msgid "ExternalIdentities.source"
 msgstr "This External Identity was created from {0}."
 
