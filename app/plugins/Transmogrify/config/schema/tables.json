@@ -84,7 +84,8 @@
             "person_picker_identifier_type": null,
             "person_picker_display_types": null,
             "group_create_admin_only": null,
-            "t_and_c_return_url_allowlist": null
+            "t_and_c_return_url_allowlist": null,
+            "population_hide": null
         }
     },
     "api_users": {
