@@ -4,12 +4,11 @@ declare(strict_types=1);
 namespace Transmogrify\Command;
 
 use App\Lib\Util\DBALConnection;
-use App\Service\ConfigLoaderService;
 use Cake\Console\Arguments;
-use Cake\Console\Command;
+use Cake\Console\BaseCommand;
 use Cake\Console\ConsoleIo;
 use Cake\Console\ConsoleOptionParser;
-use Cake\Console\BaseCommand;
+use Transmogrify\Service\ConfigLoaderService;
 
 final class TransmogrifySourceToTargetCommand extends BaseCommand
 {

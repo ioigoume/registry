@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 
-namespace App\Service;
+namespace Transmogrify\Service;
 
 use App\Lib\Util\DBALConnection;
 use Cake\Datasource\ConnectionManager;
+use function App\Service\sort;
 
 /**
  * Service to provide reusable DB info logic for console and elsewhere.

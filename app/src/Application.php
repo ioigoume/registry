@@ -16,10 +16,7 @@ declare(strict_types=1);
  */
 namespace App;
 
-use App\Service\ConfigLoaderService;
-use App\Service\DbInfoService;
 use Cake\Core\Configure;
-use Cake\Core\ContainerInterface;
 use Cake\Core\Exception\MissingPluginException;
 use Cake\Error\Middleware\ErrorHandlerMiddleware;
 use Cake\Http\BaseApplication;
@@ -126,21 +123,5 @@ class Application extends BaseApplication
         $this->addPlugin('Migrations');
 
         // Load more plugins here
-    }
-
-
-  /**
-   * Register application container services.
-   *
-   * @param \Cake\Core\ContainerInterface $container The Container to update
-   * @return void
-   */
-  public function services(ContainerInterface $container): void
-    {
-      parent::services($container);
-
-      // Register services so the container can resolve them (constructor autowiring)
-      $container->add(DbInfoService::class);
-      $container->add(ConfigLoaderService::class);
     }
 }

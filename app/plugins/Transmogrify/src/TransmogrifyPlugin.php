@@ -3,16 +3,16 @@ declare(strict_types=1);
 
 namespace Transmogrify;
 
-use Transmogrify\Command\TransmogrifyCommand;
-use Transmogrify\Command\TransmogrifySourceToTargetCommand;
-use App\Service\ConfigLoaderService;
-use App\Service\DbInfoService;
 use Cake\Console\CommandCollection;
 use Cake\Core\BasePlugin;
 use Cake\Core\ContainerInterface;
 use Cake\Core\PluginApplicationInterface;
 use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
+use Transmogrify\Command\TransmogrifyCommand;
+use Transmogrify\Command\TransmogrifySourceToTargetCommand;
+use Transmogrify\Service\ConfigLoaderService;
+use Transmogrify\Service\DbInfoService;
 
 /**
  * Plugin for Transmogrify
@@ -94,8 +94,10 @@ class TransmogrifyPlugin extends BasePlugin
      */
     public function services(ContainerInterface $container): void
     {
-        // Add your services here
-        // remove this method hook if you don't need it
+      // Register services so the container can resolve them (constructor autowiring)
+      $container->add(DbInfoService::class);
+      $container->add(ConfigLoaderService::class);
+
       $container->add(TransmogrifyCommand::class)
         ->addArguments([DbInfoService::class, ConfigLoaderService::class]);
       $container->add(TransmogrifySourceToTargetCommand::class)

@@ -34,8 +34,6 @@ use App\Lib\Traits\LabeledLogTrait;
 use App\Lib\Util\DBALConnection;
 use App\Lib\Util\StringUtilities;
 use App\Model\Table\MetaTable;
-use App\Service\ConfigLoaderService;
-use App\Service\DbInfoService;
 use Cake\Console\Arguments;
 use Cake\Console\BaseCommand;
 use Cake\Console\ConsoleIo;
@@ -56,6 +54,8 @@ use Transmogrify\Lib\Util\DbInfoPrinter;
 use Transmogrify\Lib\Util\GroupsHealth;
 use Transmogrify\Lib\Util\OrgIdentitiesHealth;
 use Transmogrify\Lib\Util\RawSqlQueries;
+use Transmogrify\Service\ConfigLoaderService;
+use Transmogrify\Service\DbInfoService;
 
 class TransmogrifyCommand extends BaseCommand {
   use CacheTrait;

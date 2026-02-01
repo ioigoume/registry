@@ -29,9 +29,8 @@ declare(strict_types = 1);
 
 namespace Transmogrify\Lib\Util;
 
-use App\Service\DbInfoService;
 use Cake\Console\ConsoleIo;
-use Transmogrify\Lib\Enum\TransmogrifyEnum;
+use Transmogrify\Service\DbInfoService;
 
 /**
  * Prints information about database connections and schema
