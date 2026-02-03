@@ -205,20 +205,15 @@ class ComposerStaticInitb25f76eec921984aa94dcf4015a4846e
         array (
             0 => __DIR__ . '/..' . '/twig/twig/src',
         ),
-<<<<<<< HEAD
         'TermsAgreer\\' => 
         array (
             0 => __DIR__ . '/../..' . '/plugins/TermsAgreer/src',
         ),
-        'Symfony\\Polyfill\\Php81\\' => 
-=======
         'Transmogrify\\' =>
         array (
             0 => __DIR__ . '/../..' . '/plugins/Transmogrify/src',
-            1 => __DIR__ . '/../..' . '/plugins/Transmogrify/src',
         ),
         'Symfony\\Polyfill\\Php81\\' =>
->>>>>>> b8f82705 (add autoload requirements)
         array (
             0 => __DIR__ . '/..' . '/symfony/polyfill-php81',
         ),
