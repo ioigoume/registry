@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry
- * @since         COmanage Registry v5.0.0
+ * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -119,7 +119,7 @@ class TransmogrifyCommand extends BaseCommand {
   /**
    * Build an Option Parser.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  ConsoleOptionParser $parser ConsoleOptionParser
    * @return ConsoleOptionParser         ConsoleOptionParser
    */
@@ -209,7 +209,7 @@ class TransmogrifyCommand extends BaseCommand {
    * @param Arguments $args Command Arguments
    * @param ConsoleIo $io Console IO
    * @throws Exception
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
 
   public function execute(Arguments $args, ConsoleIo $io): int

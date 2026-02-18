@@ -119,7 +119,7 @@ trait CacheTrait
   /**
    * Cache results as configured for the specified table.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $table    Table to cache
    * @param  array  $row      Row of table data
    * @param  array  $orinRow  Original Row of table data
@@ -148,7 +148,7 @@ trait CacheTrait
    * @param array $row Row data containing person_id, external_identity_id, group_id etc
    * @return int       Mapped CO ID
    * @throws \InvalidArgumentException When CO not found
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function findCoId(array $row): int
   {

@@ -161,7 +161,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing address type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapAddressType(array $row): ?int
   {
@@ -183,7 +183,7 @@ trait TypeMapperTrait
    * @param array $row Row data containing affiliation
    * @param int|null $coId CO Id or null if not known
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapAffiliationType(array $row, ?int $coId = null): ?int
   {
@@ -352,7 +352,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing email type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapEmailType(array $row): ?int
   {
@@ -379,7 +379,7 @@ trait TypeMapperTrait
   /**
    * Map an Extended Type attribute name for model name changes.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  array  $row Row of table data
    * @return string      Updated attribute name
    */
@@ -447,7 +447,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing identifier type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapIdentifierType(array $row): ?int
   {
@@ -513,7 +513,7 @@ trait TypeMapperTrait
   /**
    * Map login identifiers, in accordance with the configuration.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  array $origRow Row of table data (original data)
    * @param  array $row     Row of table data (post fixes)
    * @throws \InvalidArgumentException
@@ -604,7 +604,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing name type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapNameType(array $row): ?int
   {
@@ -624,7 +624,7 @@ trait TypeMapperTrait
   /**
    * Return a timestamp equivalent to now.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  array $row Row of table data (ignored)
    * @return string     Timestamp
    */
@@ -644,7 +644,7 @@ trait TypeMapperTrait
    * @param array $row Row of Org Identity table data
    * @return int|null        CO Person ID
    * @throws Exception
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapOrgIdentityCoPersonId(array $row): ?int
   {
@@ -886,7 +886,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing telephone type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapTelephoneType(array $row): ?int
   {
@@ -904,6 +904,28 @@ trait TypeMapperTrait
   }
 
   /**
+   * Map v4 identifier assignment algorithm to v5 plugin name.
+   *
+   * v4 algorithm codes:
+   *   R (Random)     -> CoreAssigner.FormatAssigners
+   *   S (Sequential) -> CoreAssigner.FormatAssigners
+   *   P (Plugin)     -> not handled here; requires separate plugin resolution
+   *
+   * @param array $row Row data containing 'algorithm' from cm_co_identifier_assignments
+   * @return string|null Fully qualified v5 plugin name, or null for Plugin algorithm
+   * @since COmanage Registry v5.2.0
+   */
+  protected function mapAlgorithmToPlugin(array $row): ?string
+  {
+    $algorithm = $row['algorithm'] ?? null;
+
+    return match ($algorithm) {
+      'R', 'S' => 'CoreAssigner.FormatAssigners',
+      default  => null,
+    };
+  }
+
+  /**
    * Map a type value to its corresponding ID
    *
    * @param array $row Row data containing the type value
@@ -912,7 +934,7 @@ trait TypeMapperTrait
    * @param string $attr Attribute name in row data
    * @return int|null    Mapped type ID
    * @throws \InvalidArgumentException When type not found
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapType(array $row, string $type, int $coId, string $attr = 'type'): ?int
   {
@@ -942,7 +964,7 @@ trait TypeMapperTrait
    *
    * @param array $row Row data containing URL type
    * @return int|null       Mapped type ID
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function mapUrlType(array $row): ?int
   {

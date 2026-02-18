@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry
- * @since         COmanage Registry v5.0.0
+ * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -165,7 +165,7 @@ class RawSqlQueries {
   /**
    * Return SQL used to select COUs from inbound database.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $tableName Name of the SQL table
    * @param  bool   $isMySQL  Whether the database is MySQL
    * @return string SQL string to select rows from inbound database
@@ -209,7 +209,7 @@ class RawSqlQueries {
   /**
    * Return SQL used to select COUs from inbound database.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $tableName Name of the SQL table
    * @param  bool   $isMySQL  Whether the database is MySQL
    * @return string SQL string to select rows from inbound database

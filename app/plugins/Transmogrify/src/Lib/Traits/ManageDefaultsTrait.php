@@ -38,7 +38,7 @@ trait ManageDefaultsTrait
   /**
    * Create an Owners Group for an existing Group.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
 
   protected function createOwnersGroups(): void
@@ -190,7 +190,7 @@ trait ManageDefaultsTrait
   /**
    * Insert default CO Settings for COs that don't have settings.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @return void
    */
   protected function insertDefaultSettings(): void
@@ -223,7 +223,7 @@ trait ManageDefaultsTrait
   /**
    * Insert default Pronoun types for all COs.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @return void
    */
   protected function insertPronounTypes(): void
@@ -266,7 +266,7 @@ trait ManageDefaultsTrait
    *
    * @param array $row Row of table data
    * @return string       Default value CANE
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
 
   protected function populateCoSettingsPhone(array $row): string

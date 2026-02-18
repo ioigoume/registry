@@ -389,6 +389,43 @@
         },
         "addChangelog": true
     },
+    "identifier_assignments": {
+        "source": "cm_co_identifier_assignments",
+        "displayField": "description",
+        "plugin": null,
+        "booleans": [
+            "login",
+            "allow_empty"
+        ],
+        "cache": ["co_id"],
+        "postRow": "createIdentifierAssignmentPluginRecord",
+        "fieldMap": {
+            "co_group_id": "group_id",
+            "email_address_type_id": "&mapEmailType",
+            "identifier_type_id": "&mapIdentifierType",
+            "plugin": "&mapAlgorithmToPlugin",
+            "algorithm": null,
+            "format": null,
+            "minimum_length": null,
+            "minimum": null,
+            "maximum": null,
+            "transliterate": null,
+            "permitted": null,
+            "collision_resolution": null,
+            "exclusions": null,
+            "identifier_type": null,
+            "email_type": null
+        },
+        "addChangelog": true
+    },
+    "format_assigner_sequences": {
+        "source": "cm_co_sequential_identifier_assignments",
+        "displayField": "id",
+        "fieldMap": {
+            "co_identifier_assignment_id": "format_assigner_id"
+        },
+        "addChangelog": false
+    },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",

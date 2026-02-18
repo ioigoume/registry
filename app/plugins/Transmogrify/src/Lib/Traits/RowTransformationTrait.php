@@ -90,7 +90,7 @@ trait RowTransformationTrait
   /**
    * Check if a group membership is actually asserted, and reassign ownerships.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  array $origRow Row of table data (original data)
    * @param  array $row     Row of table data (post fixes)
    * @throws InvalidArgumentException
@@ -139,7 +139,7 @@ trait RowTransformationTrait
   /**
    * Filter Jobs.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  array $origRow Row of table data (original data)
    * @param  array $row     Row of table data (post fixes)
    * @throws InvalidArgumentException
@@ -161,7 +161,7 @@ trait RowTransformationTrait
   /**
    * Translate booleans to string literals to work around DBAL Postgres boolean handling.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $table Table Name
    * @param  array  $row   Row of attributes, fixed in place
    */
@@ -192,7 +192,7 @@ trait RowTransformationTrait
   /**
    * Populate empty Changelog data from legacy records
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $table Table Name
    * @param  array  $row   Row of attributes, fixed in place
    * @param  bool   $force If true, always create keys
@@ -224,7 +224,7 @@ trait RowTransformationTrait
    * before it is removed.
    * In general, keep all the `unset`, the keys with value null, at the bottom of the tables.json configuration
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    * @param  string $table Table Name
    * @param  array  $row   Row of attributes, fixed in place
    * @throws InvalidArgumentException
@@ -266,7 +266,7 @@ trait RowTransformationTrait
   /**
    * Process Extended Attributes by converting them to Ad Hoc Attributes.
    *
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
   protected function migrateExtendedAttributesToAdHocAttributes(): void
   {
@@ -473,6 +473,85 @@ trait RowTransformationTrait
     }
   }
 
+  /**
+   * Post-row hook: create the FormatAssigner plugin record for an identifier assignment.
+   *
+   * Called after the base identifier_assignments row has been inserted.
+   * Reads format-related fields from the original v4 row and inserts a
+   * corresponding format_assigners record linked to the newly created
+   * identifier_assignment_id.
+   *
+   * Only runs for algorithm R (Random) or S (Sequential); skipped otherwise.
+   *
+   * @param array $originRow Original v4 row from cm_co_identifier_assignments
+   * @param array $row       Mapped v5 row (post field mapping), must contain 'id'
+   * @return void
+   * @since COmanage Registry v5.2.0
+   */
+  protected function createIdentifierAssignmentPluginRecord(array $originRow, array $row): void
+  {
+    $algorithm = $originRow['algorithm'] ?? null;
+
+    // Only FormatAssigners are handled here; Plugin algorithm is out of scope
+    if (!in_array($algorithm, ['R', 'S'], true)) {
+      return;
+    }
+
+    $identifierAssignmentId = $row['id'] ?? null;
+
+    if ($identifierAssignmentId === null) {
+      throw new \InvalidArgumentException(
+        'createIdentifierAssignmentPluginRecord: missing id in mapped row'
+      );
+    }
+
+    // Manual normalization because 'format_assigners' is not in tables.json['booleans']
+    $transliterate = !empty($originRow['transliterate']);
+
+    // Convert PHP boolean to DB-friendly string
+    if ($this->outconn->isMySQL()) {
+      $transliterateVal = ($transliterate ? '1' : '0');
+    } else {
+      $transliterateVal = ($transliterate ? 't' : 'f');
+    }
+
+    // Map timestamps to preserve history
+    $created = $originRow['created'] ?? $this->mapNow([]);
+    $modified = $originRow['modified'] ?? $this->mapNow([]);
+
+    $formatAssignerRow = [
+      'identifier_assignment_id' => (int)$identifierAssignmentId,
+      'format'                   => $originRow['format'] ?? null,
+      'minimum_length'           => isset($originRow['minimum_length'])
+        ? (int)$originRow['minimum_length']
+        : null,
+      'minimum'                  => isset($originRow['minimum'])
+        ? (int)$originRow['minimum']
+        : null,
+      'maximum'                  => isset($originRow['maximum'])
+        ? (int)$originRow['maximum']
+        : null,
+      'collision_mode'           => $algorithm,
+      'permitted_characters'     => $originRow['permitted'] ?? null,
+      'enable_transliteration'   => $transliterateVal,
+      'created'                  => $created,
+      'modified'                 => $modified
+    ];
+
+    $this->populateChangelogDefaults('format_assigners', $formatAssignerRow, true);
+    $this->normalizeBooleanFieldsForDb('format_assigners', $formatAssignerRow);
+
+    $qualifiedTableName = $this->outconn->qualifyTableName('format_assigners');
+
+    try {
+      $this->outconn->beginTransaction();
+      $this->outconn->insert($qualifiedTableName, $formatAssignerRow);
+      $this->outconn->commit();
+    } catch (\Throwable $e) {
+      $this->outconn->rollBack();
+      throw new \RuntimeException("Failed to create Format Assigner record for IdentifierAssignment $identifierAssignmentId: " . $e->getMessage());
+    }
+  }
 
   /**
    * Split an External Identity into an External Identity Role.
@@ -480,7 +559,7 @@ trait RowTransformationTrait
    * @param array $origRow Row of table data (original data)
    * @param array $row Row of table data (post fixes)
    * @throws Exception
-   * @since  COmanage Registry v5.0.0
+   * @since  COmanage Registry v5.2.0
    */
 
   protected function mapExternalIdentityToExternalIdentityRole(array $origRow, array $row): void
@@ -597,8 +676,12 @@ trait RowTransformationTrait
       'mapCoIdFromApiUserId',
     ];
 
-    // The pipelines table allows the identifier and email types to be null
-    if ($table === "pipelines") {
+    // Tables that allow null types
+    $tablesWithNullableTypes = [
+      'pipelines',
+      'identifier_assignments',
+    ];
+    if (in_array($table, $tablesWithNullableTypes, true)) {
       $nullableFuncs[] = "mapIdentifierType";
       $nullableFuncs[] = "mapEmailType";
     }
