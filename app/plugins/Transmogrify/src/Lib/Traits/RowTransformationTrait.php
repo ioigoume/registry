@@ -546,7 +546,24 @@ trait RowTransformationTrait
     try {
       $this->outconn->beginTransaction();
       $this->outconn->insert($qualifiedTableName, $formatAssignerRow);
+      // Get the ID of the inserted record
+      if (!method_exists($this->outconn, 'lastInsertId')) {
+        throw new \RuntimeException('Could not retrieve Format Assigner ID');
+      }
+      $formatAssignerId = (int)$this->outconn->lastInsertId();
+
       $this->outconn->commit();
+
+      // Cache the result so we can map it later (e.g. for format_assigner_sequences)
+      // We manually populate the cache since this insertion happens outside the main loop
+
+      // Cache by ID
+      $this->cacheResults(
+        'format_assigners',
+        array_merge(['id' => $formatAssignerId], $formatAssignerRow),
+        $formatAssignerRow,
+        ['identifier_assignment_id', 'id'],
+      );
     } catch (\Throwable $e) {
       $this->outconn->rollBack();
       throw new \RuntimeException("Failed to create Format Assigner record for IdentifierAssignment $identifierAssignmentId: " . $e->getMessage());

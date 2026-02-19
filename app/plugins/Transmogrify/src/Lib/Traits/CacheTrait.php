@@ -120,19 +120,22 @@ trait CacheTrait
    * Cache results as configured for the specified table.
    *
    * @since  COmanage Registry v5.2.0
-   * @param  string $table    Table to cache
-   * @param  array  $row      Row of table data
-   * @param  array  $orinRow  Original Row of table data
+   * @param  string     $table       Table to cache
+   * @param  array      $row         Row of table data
+   * @param  array      $orinRow     Original Row of table data
+   * @param  array      $cacheConfig Optional cache configuration (overrides tables.json)
    */
 
-  protected function cacheResults(string $table, array $row, array $orinRow): void
+  protected function cacheResults(string $table, array $row, array $orinRow, ?array $cacheConfig = []): void
   {
-    if (empty($this->tables[$table]['cache'])) {
+    $config = !empty($cacheConfig) ? $cacheConfig : ($this->tables[$table]['cache'] ?? []);
+
+    if (empty($config)) {
       return;
     }
 
     // Cache the requested fields. For now, at least, we key on row ID only.
-    foreach ($this->tables[$table]['cache'] as $field) {
+    foreach ($config as $field) {
       if (is_array($field)) {
         $this->cacheCompositeKey($table, $row, $field);
       } else {

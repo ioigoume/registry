@@ -51,7 +51,8 @@
             "created": "&mapNow",
             "modified": "&mapNow"
         },
-        "cache": [["co_id", "attribute", "value"]]
+        "cache": [["co_id", "attribute", "value"]],
+        "dependencies": ["cos"]
     },
     "co_settings": {
         "source": "cm_co_settings",
@@ -86,7 +87,8 @@
             "group_create_admin_only": null,
             "t_and_c_return_url_allowlist": null,
             "population_hide": null
-        }
+        },
+        "dependencies": ["cos"]
     },
     "api_users": {
         "source": "cm_api_users",
@@ -95,12 +97,14 @@
         "cache": ["co_id"],
         "fieldMap": {
             "password": "api_key"
-        }
+        },
+        "dependencies": ["cos"]
     },
     "cous": {
         "source": "cm_cous",
         "displayField": "name",
-        "sqlSelect": "couSqlSelect"
+        "sqlSelect": "couSqlSelect",
+        "dependencies": ["cos"]
     },
     "servers": {
         "source": "cm_servers",
@@ -111,7 +115,8 @@
         "fieldMap": {
             "plugin": "&mapServerTypeToPlugin",
             "server_type": null
-        }
+        },
+        "dependencies": ["cos"]
     },
     "http_servers": {
         "source": "cm_http_servers",
@@ -127,7 +132,8 @@
             "serverurl": "url",
             "ssl_verify_peer": "skip_ssl_verification",
             "ssl_verify_host": null
-        }
+        },
+        "dependencies": ["servers"]
     },
     "oauth2_servers": {
         "source": "cm_oauth2_servers",
@@ -139,7 +145,8 @@
         "fieldMap": {
             "serverurl": "url",
             "proxy": null
-        }
+        },
+        "dependencies": ["servers"]
     },
     "sql_servers": {
         "source": "cm_sql_servers",
@@ -149,7 +156,8 @@
         "addChangelog": true,
         "fieldMap": {
             "dbport": "port"
-        }
+        },
+        "dependencies": ["servers"]
     },
     "match_servers": {
         "source": "cm_match_servers",
@@ -166,7 +174,8 @@
             "auth_type": "?BA",
             "ssl_verify_peer": "skip_ssl_verification",
             "ssl_verify_host": null
-        }
+        },
+        "dependencies": ["servers"]
     },
     "match_server_attributes": {
         "source": "cm_match_server_attributes",
@@ -180,7 +189,8 @@
         "fieldMap": {
             "type_id": "&mapMatchAttributeTypeId",
             "type": null
-        }
+        },
+        "dependencies": ["match_servers", "types"]
     },
     "message_templates": {
         "source": "cm_co_message_templates",
@@ -191,7 +201,8 @@
             "message_body": "body_text",
             "message_body_html": "body_html",
             "co_message_template_id": "message_template_id"
-        }
+        },
+        "dependencies": ["cos"]
     },
     "pipelines": {
         "source": "cm_co_pipelines",
@@ -215,7 +226,8 @@
             "sync_identifier_type": null,
             "establish_clusters": null,
             "co_enrollment_flow_id": null
-        }
+        },
+        "dependencies": ["cos", "types"]
     },
     "external_identity_sources": {
         "source": "cm_org_identity_sources",
@@ -233,7 +245,8 @@
             "sync_on_user_login": null,
             "eppn_identifier_type": null,
             "eppn_suffix": null
-        }
+        },
+        "dependencies": ["cos", "pipelines"]
     },
     "orcid_sources": {
         "source": "cm_orcid_sources",
@@ -251,14 +264,16 @@
             "name_type_id": "&mapToDefaultNameTypeId",
             "telephone_number_type_id": "&mapToDefaultTelephoneNumberTypeId"
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["external_identity_sources", "types"]
     },
     "orcid_tokens": {
         "source": "cm_orcid_tokens",
         "displayField": "id",
         "plugin": "OrcidSource",
         "cache": ["orcid_identifier", "orcid_source_id"],
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["orcid_sources"]
     },
     "env_sources": {
         "source": "cm_env_sources",
@@ -289,7 +304,8 @@
             "env_identifier_network_login": null,
             "duplicate_mode": null,
             "default_affiliation": null
-        }
+        },
+        "dependencies": ["external_identity_sources", "types"]
     },
     "api_sources": {
         "source": "cm_api_sources",
@@ -302,7 +318,8 @@
             "poll_mode": null,
             "kafka_server_id": null
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["external_identity_sources"]
     },
     "api_source_endpoints": {
         "source": "cm_api_sources",
@@ -315,7 +332,8 @@
             "poll_mode": null,
             "kafka_server_id": null
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["external_identity_sources"]
     },
     "file_sources": {
         "source": "cm_file_sources",
@@ -330,7 +348,8 @@
             "format": "=C3",
             "threshold_warn": "threshold_check"
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["external_identity_sources"]
     },
     "sql_sources": {
         "source": "cm_sql_sources",
@@ -356,7 +375,8 @@
             "telephone_number_type": null,
             "url_type": null
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["external_identity_sources", "types"]
     },
     "authenticators": {
         "source": "cm_authenticators",
@@ -366,13 +386,15 @@
             "plugin": "&mapAuthenticatorPlugin",
             "co_message_template_id": "message_template_id"
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["cos", "message_templates"]
     },
     "ssh_key_authenticators": {
         "source": "cm_ssh_key_authenticators",
         "displayField": "id",
         "cache": ["authenticator_id"],
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["authenticators"]
     },
     "password_authenticators": {
         "source": "cm_password_authenticators",
@@ -387,7 +409,8 @@
         "fieldMap": {
             "password_source": "source_mode"
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["authenticators"]
     },
     "identifier_assignments": {
         "source": "cm_co_identifier_assignments",
@@ -416,7 +439,8 @@
             "identifier_type": null,
             "email_type": null
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["cos", "groups", "types"]
     },
     "format_assigner_sequences": {
         "source": "cm_co_sequential_identifier_assignments",
@@ -424,13 +448,15 @@
         "fieldMap": {
             "co_identifier_assignment_id": "format_assigner_id"
         },
-        "addChangelog": false
+        "addChangelog": false,
+        "dependencies": ["identifier_assignments"]
     },
     "__NOTES__": "DATA MIGRATIONS",
     "authentication_events": {
         "source": "cm_authentication_events",
         "displayField": "authenticated_identifier",
-        "canSkip": "true"
+        "canSkip": "true",
+        "dependencies": []
     },
     "people": {
         "source": "cm_co_people",
@@ -439,7 +465,8 @@
         "fieldMap": {
             "co_person_id": "person_id",
             "status": "&mapPersonStatus"
-        }
+        },
+        "dependencies": ["cos"]
     },
     "authenticator_statuses": {
         "source": "cm_authenticator_statuses",
@@ -451,7 +478,8 @@
         "fieldMap": {
             "co_person_id": "person_id"
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["people", "authenticators"]
     },
     "ssh_keys": {
         "source": "cm_ssh_keys",
@@ -459,7 +487,8 @@
         "cache": ["person_id", "ssh_key_authenticator_id"],
         "fieldMap": {
             "co_person_id": "person_id"
-        }
+        },
+        "dependencies": ["people", "ssh_key_authenticators"]
     },
     "passwords": {
         "source": "cm_passwords",
@@ -469,7 +498,8 @@
         "fieldMap": {
             "co_person_id": "person_id",
             "password_type": "type"
-        }
+        },
+        "dependencies": ["people", "password_authenticators"]
     },
     "person_roles": {
         "source": "cm_co_person_roles",
@@ -486,7 +516,8 @@
             "ou": "department",
             "source_org_identity_id": null,
             "affiliation": null
-        }
+        },
+        "dependencies": ["people", "types"]
     },
     "external_identities": {
         "source": "cm_org_identities",
@@ -506,7 +537,8 @@
             "valid_from": null,
             "valid_through": null,
             "co_id": null
-        }
+        },
+        "dependencies": ["people"]
     },
     "groups": {
         "source": "cm_co_groups",
@@ -520,7 +552,8 @@
             "introduction": null,
             "auto": null
         },
-        "postTable": "createOwnersGroups"
+        "postTable": "createOwnersGroups",
+        "dependencies": ["cos", "cous"]
     },
     "group_nestings": {
         "source": "cm_co_group_nestings",
@@ -530,7 +563,8 @@
             "co_group_id": "group_id",
             "target_co_group_id": "target_group_id",
             "co_group_nesting_id": "group_nesting_id"
-        }
+        },
+        "dependencies": ["groups"]
     },
     "group_members": {
         "source": "cm_co_group_members",
@@ -545,7 +579,8 @@
             "source_org_identity_id": null,
             "member": null,
             "owner": null
-        }
+        },
+        "dependencies": ["groups", "people", "group_nestings"]
     },
     "names": {
         "source": "cm_names",
@@ -557,7 +592,8 @@
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id",
             "type": null
-        }
+        },
+        "dependencies": ["people", "external_identities", "types"]
     },
     "email_addresses": {
         "source": "cm_email_addresses",
@@ -571,7 +607,8 @@
             "co_department_id": null,
             "organization_id": null,
             "type": null
-        }
+        },
+        "dependencies": ["people", "external_identities", "types"]
     },
     "identifiers": {
         "source": "cm_identifiers",
@@ -589,7 +626,8 @@
             "organization_id": null,
             "type": null,
             "language": null
-        }
+        },
+        "dependencies": ["groups", "people", "external_identities", "types"]
     },
     "urls": {
         "source": "cm_urls",
@@ -603,7 +641,8 @@
             "organization_id": null,
             "type": null,
             "language": null
-        }
+        },
+        "dependencies": ["people", "external_identities", "types"]
     },
     "addresses": {
         "source": "cm_addresses",
@@ -616,7 +655,8 @@
             "co_department_id": null,
             "organization_id": null,
             "type": null
-        }
+        },
+        "dependencies": ["person_roles", "external_identities", "types"]
     },
     "telephone_numbers": {
         "source": "cm_telephone_numbers",
@@ -629,7 +669,8 @@
             "co_department_id": null,
             "organization_id": null,
             "type": null
-        }
+        },
+        "dependencies": ["person_roles", "external_identities", "types"]
     },
     "ad_hoc_attributes": {
         "source": "cm_ad_hoc_attributes",
@@ -641,7 +682,8 @@
             "co_department_id": null,
             "organization_id": null
         },
-        "postTable": "migrateExtendedAttributesToAdHocAttributes"
+        "postTable": "migrateExtendedAttributesToAdHocAttributes",
+        "dependencies": ["person_roles", "external_identities"]
     },
     "notifications": {
         "source": "cm_co_notifications",
@@ -663,7 +705,8 @@
             "source_id": null,
             "source_arg0": null,
             "source_val0": null
-        }
+        },
+        "dependencies": ["people", "groups"]
     },
     "history_records": {
         "source": "cm_history_records",
@@ -679,7 +722,8 @@
             "action": "&mapHistoryAction",
             "co_email_list_id": null,
             "co_service_id": null
-        }
+        },
+        "dependencies": ["people", "person_roles", "groups", "external_identities"]
     },
     "jobs": {
         "source": "cm_co_jobs",
@@ -695,7 +739,8 @@
             "job_type_fk": null,
             "job_mode": null
         },
-        "preRow": "validateJobIsTransmogrifiable"
+        "preRow": "validateJobIsTransmogrifiable",
+        "dependencies": ["cos"]
     },
     "job_history_records": {
         "source": "cm_co_job_history_records",
@@ -706,7 +751,8 @@
             "co_job_id": "job_id",
             "co_person_id": "person_id",
             "org_identity_id": "external_identity_id"
-        }
+        },
+        "dependencies": ["jobs", "people", "external_identities"]
     },
     "enrollment_flows": {
         "source": "cm_co_enrollment_flows",
@@ -762,7 +808,8 @@
             "theme_stacking": null,
             "establish_authenticators": null,
             "establish_cluster_accounts": null
-        }
+        },
+        "dependencies": ["cos", "cous", "groups", "message_templates"]
     },
     "petitions": {
         "source": "cm_co_petitions",
@@ -790,7 +837,8 @@
             "enrollee_co_person_role_id": null,
             "token": null,
             "co_id": null
-        }
+        },
+        "dependencies": ["enrollment_flows", "cous", "people"]
     },
     "petition_meta_hist_recs": {
         "source": "cm_co_petitions",
@@ -811,7 +859,8 @@
             "reference_identifier": null,
             "petitioner_co_person_id": null,
             "enrollee_co_person_id": null
-        }
+        },
+        "dependencies": ["enrollment_flows", "external_identities", "person_roles", "people", "petitions"]
     },
     "petition_hist_attrs": {
         "source": "cm_co_petition_attributes",
@@ -823,7 +872,8 @@
             "attribute_foreign_key": null,
             "co_petition_attribute_id": null
         },
-        "addChangelog": true
+        "addChangelog": true,
+        "dependencies": ["petitions"]
     },
     "ext_identity_source_records": {
         "source": "cm_org_identity_source_records",
@@ -838,7 +888,8 @@
             "reference_identifier": "reference_identifier",
             "org_identity_source_record_id": "ext_identity_source_record_id",
             "co_petition_id": null
-        }
+        },
+        "dependencies": ["external_identity_sources", "external_identities", "people"]
     },
     "api_source_records": {
         "source": "cm_api_source_records",
@@ -846,6 +897,7 @@
         "plugin": "ApiConnector",
         "fieldMap": {
             "sorid": "source_key"
-        }
+        },
+        "dependencies": ["api_sources"]
     }
 }

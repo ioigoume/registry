@@ -108,6 +108,7 @@ class TransmogrifyCommand extends BaseCommand {
    * @param array $argv
    * @param ConsoleIo $io
    * @return int
+   * @since COmanage Registry v5.2.0
    */
   public function run(array $argv, ConsoleIo $io): int
   {
@@ -266,11 +267,27 @@ class TransmogrifyCommand extends BaseCommand {
       return $code;
     }
 
+    // Determine the actual list of tables to process.
+    // If specific tables are selected, we recursively resolve dependencies and sort them
+    // according to the configuration order.
+    // Otherwise, we process all tables in configuration order.
+    $tablesToProcess = !empty($selected)
+      ? $this->resolveDependencies($selected)
+      : array_keys($this->tables);
+
+    if (!empty($selected)) {
+      $this->cmdPrinter->info('Tables to process (including dependencies):');
+      foreach ($tablesToProcess as $table) {
+        $this->cmdPrinter->info('  - ' . $table);
+      }
+    }
+
     // Register the current version for future upgrade purposes
     $this->metaTable = TableRegistry::getTableLocator()->get('Meta');
     $this->metaTable->setUpgradeVersion();
 
-    // Track remaining selected tables (if any) so we can exit early when done
+    // Track remaining selected tables (if any) so we can exit early when done.
+    // Note: $selected contains only the explicitly requested tables, not dependencies.
     $pendingSelected = [];
     if (!empty($selected)) {
       $pendingSelected = array_fill_keys($selected, true);
@@ -287,8 +304,7 @@ class TransmogrifyCommand extends BaseCommand {
       }
     }
 
-    $allTables = array_keys($this->tables);
-    foreach ($allTables as $t) {
+    foreach ($tablesToProcess as $t) {
       // Check per-table skip configuration and optionally prompt user
       $canSkipCfg = $this->tables[$t]['canSkip'] ?? null;
       if (filter_var($canSkipCfg, FILTER_VALIDATE_BOOLEAN)) {
@@ -315,7 +331,6 @@ class TransmogrifyCommand extends BaseCommand {
 
       // Initializations per table migration
       $outboundTableEmpty = true;
-      $skipTableTransmogrification = false;
       $inboundQualifiedTableName = $this->inconn->qualifyTableName($this->tables[$t]['source']);
       $outboundQualifiedTableName = $this->outconn->qualifyTableName($t);
       $Model = TableRegistry::getTableLocator()->get($t);
@@ -342,19 +357,8 @@ class TransmogrifyCommand extends BaseCommand {
         $this->cmdPrinter->warning("Table (" . $t . ") is not empty. We will not overwrite existing data.");
       }
 
-      // Skip tables not in the selected subset if specified
-      // We will print a warning, and we will parse all the tables because we need to construct the cache.
-      // Nevertheless, we will not allow any database processing
-      if (
-        !empty($selected)
-        && !in_array($t, $selected)
-      ) {
-        $skipTableTransmogrification = true;
-        $this->cmdPrinter->warning("Skipping Transmogrification. Table ($t) is not in the selected subset.");
-      }
-
-      // Mark the table as skipped if it is not empty and not selected
-      $this->cache['skipInsert'][$outboundQualifiedTableName] = !$outboundTableEmpty || $skipTableTransmogrification;
+      // Mark the table as skipped if it is not empty since we have to process all the tables in the $tablesToProcess array
+      $this->cache['skipInsert'][$outboundQualifiedTableName] = !$outboundTableEmpty;
       $this->cache['current'] = $outboundQualifiedTableName;
       /*
        * End of checks
@@ -442,7 +446,8 @@ class TransmogrifyCommand extends BaseCommand {
             $this->runPostRowHook($t, $origRow, $row);
           }
 
-          // Store row data in cache for potential later use
+          // Store row data in cache for potential later use.
+          // This happens even if insert is skipped (which is the goal of handling dependencies).
           $this->cacheResults($t, $row, $origRow);
         } catch (ForeignKeyConstraintViolationException $e) {
           // A foreign key associated with this record did not load, so we can't
@@ -496,7 +501,7 @@ class TransmogrifyCommand extends BaseCommand {
         $this->runPostTableHook($t);
       }
 
-      // If user selected a subset, exit as soon as all selected tables are processed
+      // If user selected a subset, exit as soon as all explicitly selected tables are processed
       if (!empty($pendingSelected) && isset($pendingSelected[$t])) {
         unset($pendingSelected[$t]);
         if (empty($pendingSelected)) {
@@ -506,10 +511,10 @@ class TransmogrifyCommand extends BaseCommand {
       }
 
       // Prompt for confirmation before processing table
-      $tables = array_keys($this->tables);
-      $currentIndex = array_search($t, $tables);
-      if (isset($tables[$currentIndex + 1])) {
-        $this->cmdPrinter->info("Next table to process: " . $tables[$currentIndex + 1]);
+      // Note: we use $tablesToProcess for the index lookup to find the next table correctly
+      $currentIndex = array_search($t, $tablesToProcess);
+      if (isset($tablesToProcess[$currentIndex + 1])) {
+        $this->cmdPrinter->info("Next table to process: " . $tablesToProcess[$currentIndex + 1]);
       } else {
         $this->cmdPrinter->out(PHP_EOL . "Table import complete. Exiting.");
       }
@@ -655,6 +660,48 @@ class TransmogrifyCommand extends BaseCommand {
   }
 
   /**
+   * Recursively resolve dependencies for the selected tables.
+   *
+   * @param array $selected Selected tables
+   * @return array Selected tables with dependencies included
+   */
+  private function resolveDependencies(array $selected): array
+  {
+    $queue = $selected;
+    // Track visited tables to prevent infinite loops and re-processing.
+    // We initialize this with the selected tables so we don't add them as dependencies of themselves.
+    $visited = array_flip($selected);
+    $dependencies = [];
+
+    while (!empty($queue)) {
+      $table = array_shift($queue);
+
+      if (isset($this->tables[$table]['dependencies'])) {
+        foreach ($this->tables[$table]['dependencies'] as $dependency) {
+          if (!isset($visited[$dependency])) {
+            $visited[$dependency] = true;
+            // Track this as a discovered dependency
+            $dependencies[$dependency] = true;
+            $queue[] = $dependency;
+            $this->cmdPrinter?->verbose("Adding dependency table '$dependency' for '$table'");
+          }
+        }
+      }
+    }
+
+    $allTables = array_keys($this->tables);
+
+    // 1. Sort the discovered dependencies according to the configuration file order
+    $orderedDependencies = array_values(array_intersect($allTables, array_keys($dependencies)));
+
+    // 2. Sort the explicitly selected tables according to the configuration file order
+    $orderedSelected = array_values(array_intersect($allTables, $selected));
+
+    // 3. Merge: Run dependencies first, then the selected tables
+    return array_merge($orderedDependencies, $orderedSelected);
+  }
+
+  /**
    * Validate selected tables against config and warn about partial migration.
    * Returns exit code on error, or null if OK.
    *
@@ -689,6 +736,7 @@ class TransmogrifyCommand extends BaseCommand {
    * the corresponding model will be "CoreServer.Servers".
    *
    * @return void
+   * @since COmanage Registry v5.2.0
    */
   protected function pluginBootstrap(): void
   {
@@ -772,6 +820,7 @@ class TransmogrifyCommand extends BaseCommand {
    * @param string $tableName Name of table to check
    * @return bool True if table exists
    * @throws \Exception
+   * @since COmanage Registry v5.2.0
    */
   protected function tableExists(string $tableName): bool
   {
@@ -794,6 +843,7 @@ class TransmogrifyCommand extends BaseCommand {
    * @param string              $currentTable Logical target table name (eg, 'job_history_records')
    * @param array               $row          Row to insert
    * @return bool                             True if the row should be skipped, false otherwise
+   * @since COmanage Registry v5.2.0
    */
   private function skipIfRejectedParent(string $currentTable, array $row): bool
   {
