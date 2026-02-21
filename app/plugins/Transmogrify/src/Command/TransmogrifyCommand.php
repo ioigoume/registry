@@ -29,6 +29,7 @@ declare(strict_types = 1);
 
 namespace Transmogrify\Command;
 
+use App\Command\UpgradeCommand;
 use App\Lib\Enum\SuspendableStatusEnum;
 use App\Lib\Traits\LabeledLogTrait;
 use App\Lib\Util\DBALConnection;
@@ -521,6 +522,10 @@ class TransmogrifyCommand extends BaseCommand {
 
       $this->cmdPrinter->pause();
     }
+
+    // Assign UUIDs for all clonable models
+    $this->cmdPrinter->out('Running assignUuids task via UpgradeCommand...');
+    $this->executeCommand(UpgradeCommand::class, ['-D', '-X', '-t', 'assignUuids'], $this->io);
 
     return BaseCommand::CODE_SUCCESS;
   }
