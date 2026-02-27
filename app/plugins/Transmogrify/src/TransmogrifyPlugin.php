@@ -11,6 +11,7 @@ use Cake\Http\MiddlewareQueue;
 use Cake\Routing\RouteBuilder;
 use Transmogrify\Command\TransmogrifyCommand;
 use Transmogrify\Command\TransmogrifySourceToTargetCommand;
+use Transmogrify\Lib\Util\IndexManager;
 use Transmogrify\Service\ConfigLoaderService;
 use Transmogrify\Service\DbInfoService;
 
@@ -97,9 +98,10 @@ class TransmogrifyPlugin extends BasePlugin
       // Register services so the container can resolve them (constructor autowiring)
       $container->add(DbInfoService::class);
       $container->add(ConfigLoaderService::class);
+      $container->add(IndexManager::class);
 
       $container->add(TransmogrifyCommand::class)
-        ->addArguments([DbInfoService::class, ConfigLoaderService::class]);
+        ->addArguments([DbInfoService::class, ConfigLoaderService::class, IndexManager::class]);
       $container->add(TransmogrifySourceToTargetCommand::class)
         ->addArgument(ConfigLoaderService::class);
     }
