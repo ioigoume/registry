@@ -408,3 +408,14 @@ msgstr "View Petition {0}"
 msgid "view.ExternalIdentityRoles.a"
 msgstr "View Role {0}"
 
+msgid "connection.test"
+msgstr "Test Connection"
+
+msgid "rs.test.ok"
+msgstr "Connection OK"
+
+msgid "rs.test.error"
+msgstr "Connection Error"
+
+msgid "rs.test.na"
+msgstr "Connection Test NOT Supported"

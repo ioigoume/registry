@@ -30,6 +30,7 @@ declare(strict_types = 1);
 namespace App\Controller;
 
 // XXX not doing anything with Log yet
+use App\Lib\Util\StringUtilities;
 use Cake\Log\Log;
 
 class ServersController extends StandardPluggableController {
@@ -38,4 +39,60 @@ class ServersController extends StandardPluggableController {
       'Servers.description' => 'asc'
     ]
   ];
+
+  /**
+   * Test the connection to a configured server by attempting to establish a connection
+   * using the server's plugin-specific connection method.
+   *
+   * @param string $id Server identifier
+   * @return \Cake\Http\Response|null Redirects to the index view with the connection test result
+   * @throws \Cake\Datasource\Exception\RecordNotFoundException If server not found
+   * @since         COmanage Registry v5.2.0
+   */
+  public function testconnection(string $id): ?\Cake\Http\Response
+  {
+    /** var Cake\ORM\Table $table */
+    $table = $this->getCurrentTable();
+
+    $serverId = $this->request->getParam('pass')[0];
+    $serverObj = $table->findById($serverId)
+      ->firstOrFail();
+
+    $pluginTable = $this->getTableLocator()->get($serverObj->plugin);
+
+    // We need to find the plugin record for this server before we can test connectivity
+    $pluginObj = $pluginTable->find()
+      ->where([StringUtilities::tableToForeignKey($table) => $serverId])
+      ->firstOrFail();
+
+    try {
+      if (method_exists($pluginTable, 'checkConnectivity')) {
+        // Set the Connection Manager config
+        $connection = $pluginTable->checkConnectivity((int)$serverId, 'server' . $serverId);
+
+        if ($connection) {
+          $this->Flash->success(__d('operation', 'rs.test.ok'));
+          Log::debug("Successfully connected to server " . $serverId);
+        } else {
+          $this->Flash->error(__d('operation', 'rs.test.error'));
+          Log::error("Failed to connect to server " . $serverId . ": Connection failed");
+        }
+      } else {
+        $this->Flash->information(__d('operation', 'rs.test.na'));
+      }
+    } catch (\Exception $e) {
+      $this->Flash->error($e->getMessage());
+    }
+
+    $fallbackRedirectToIndexPage = [
+      'controller' => 'Servers',
+      'action' => 'index',
+      '?' => [
+        'co_id' => $serverObj->co_id
+      ]
+    ];
+
+    // Redirect to the referring page, with a fallback to the Servers index
+    return $this->redirect($this->referer($fallbackRedirectToIndexPage));
+  }
 }

@@ -87,6 +87,7 @@ class ServersTable extends Table {
     
     $this->setPrimaryLink('co_id');
     $this->setRequiresCO(true);
+    $this->setAllowLookupPrimaryLink(['testconnection']);
 
     $this->setAutoViewVars([
       'plugins' => [
@@ -105,7 +106,8 @@ class ServersTable extends Table {
         'configure' =>  ['platformAdmin', 'coAdmin'],
         'delete' =>     ['platformAdmin', 'coAdmin'],
         'edit' =>       ['platformAdmin', 'coAdmin'],
-        'view' =>       ['platformAdmin', 'coAdmin']
+        'view' =>       ['platformAdmin', 'coAdmin'],
+        'testconnection' =>  ['platformAdmin', 'coAdmin'],
       ],
       // Actions that operate over a table (ie: do not require an $id)
       'table' => [
