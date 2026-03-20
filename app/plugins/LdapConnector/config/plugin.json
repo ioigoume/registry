@@ -1,0 +1,42 @@
+{
+    "types": {
+        "provisioning_target": [
+            "LdapProvisioners"
+        ],
+        "external_identity_source": [
+            "LdapSources"
+        ]
+    },
+    "schema": {
+        "tables": {
+            "ldap_provisioners": {
+                "columns": {
+                    "id": {},
+                    "provisioning_target_id": { "type": "integer" },
+                    "server_id": { "type": "integer" },
+                    "dn_attribute_name": { "type": "string", "size": 64 },
+                    "dn_identifier_type": { "type": "string", "size": 32 },
+                    "person_ocs": { "type": "string", "size": 256 },
+                    "group_ocs": { "type": "string", "size": 256 },
+                    "scope_suffix": { "type": "string", "size": 256 },
+                    "unconf_attr_mode": { "type": "string", "size": 2 },
+                    "attr_opts": { "type": "boolean" },
+                    "oc_eduperson": { "type": "boolean" },
+                    "oc_edumember": { "type": "boolean" },
+                    "oc_groupofnames": { "type": "boolean" },
+                    "oc_posixaccount": { "type": "boolean" },
+                    "oc_posixgroup": { "type": "boolean" },
+                    "oc_ldappublickey": { "type": "boolean" },
+                    "oc_voperson": { "type": "boolean" },
+                    "oc_voposixaccount": { "type": "boolean" },
+                    "oc_voposixgroup": { "type": "boolean" },
+                    "cluster_id": { "type": "integer" }
+                },
+                "indexes": {
+                    "ldap_provisioners_i1": { "columns": [ "provisioning_target_id" ] },
+                    "ldap_provisioners_i2": { "columns": [ "server_id" ] }
+                }
+            }
+        }
+    }
+}

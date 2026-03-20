@@ -8,6 +8,7 @@ $baseDir = dirname($vendorDir);
 return array(
     'Twig\\Extra\\Markdown\\' => array($vendorDir . '/twig/markdown-extra'),
     'Twig\\' => array($vendorDir . '/twig/twig/src'),
+    'TermsAgreer\\Test\\' => array($baseDir . '/plugins/TermsAgreer/tests'),
     'TermsAgreer\\' => array($baseDir . '/plugins/TermsAgreer/src'),
     'Symfony\\Polyfill\\Php81\\' => array($vendorDir . '/symfony/polyfill-php81'),
     'Symfony\\Polyfill\\Php80\\' => array($vendorDir . '/symfony/polyfill-php80'),
@@ -59,6 +60,7 @@ return array(
     'M1\\Env\\' => array($vendorDir . '/m1/env/src'),
     'League\\Uri\\' => array($vendorDir . '/league/uri', $vendorDir . '/league/uri-interfaces'),
     'League\\Container\\' => array($vendorDir . '/league/container/src'),
+    'LdapConnector\\' => array($baseDir . '/plugins/LdapConnector/src'),
     'Laminas\\HttpHandlerRunner\\' => array($vendorDir . '/laminas/laminas-httphandlerrunner/src'),
     'Laminas\\Diactoros\\' => array($vendorDir . '/laminas/laminas-diactoros/src'),
     'KerberosConnector\\Test\\' => array($baseDir . '/availableplugins/KerberosConnector/tests'),
