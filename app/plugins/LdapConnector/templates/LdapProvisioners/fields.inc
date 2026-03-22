@@ -30,10 +30,11 @@ $fields = [
 ];
 
 $subnav = [
-  'tabs' => ['ProvisioningTargets', 'LdapConnector.LdapProvisioners'],
+  'tabs' => ['ProvisioningTargets', 'LdapConnector.LdapProvisioners', 'LdapConnector.LdapSchemas'],
   'action' => [
     'ProvisioningTargets' => ['edit'],
-    'LdapConnector.LdapProvisioners' => ['edit']
+    'LdapConnector.LdapProvisioners' => ['edit'],
+    'LdapConnector.LdapSchemas' => ['index'],
   ]
 ];
 

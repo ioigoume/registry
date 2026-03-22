@@ -33,8 +33,15 @@ use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
 class LdapProvisionerAttributesTable extends Table {
+  use \App\Lib\Traits\AutoViewVarsTrait;
   use \App\Lib\Traits\ChangelogBehaviorTrait;
+  use \App\Lib\Traits\CoLinkTrait;
+  use \App\Lib\Traits\HistoryTrait;
+  use \App\Lib\Traits\LabeledLogTrait;
+  use \App\Lib\Traits\PermissionsTrait;
+  use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
+  use \App\Lib\Traits\ValidationTrait;
 
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -42,14 +49,26 @@ class LdapProvisionerAttributesTable extends Table {
     $this->addBehavior('Changelog');
     $this->addBehavior('Timestamp');
 
-    $this->belongsTo('LdapProvisioners', [
-      'className' => 'LdapConnector.LdapProvisioners',
-      'foreignKey' => 'ldap_provisioner_id'
+    $this->belongsTo('LdapSchemas', [
+      'className' => 'LdapConnector.LdapSchemas',
+      'foreignKey' => 'ldap_schema_id'
+    ]);
+
+    $this->setPermissions([
+      'entity' => [
+        'delete' => ['platformAdmin', 'coAdmin'],
+        'edit'   => ['platformAdmin', 'coAdmin'],
+        'view'   => ['platformAdmin', 'coAdmin']
+      ],
+      'table' => [
+        'add'   => ['platformAdmin', 'coAdmin'],
+        'index' => ['platformAdmin', 'coAdmin']
+      ]
     ]);
   }
 
   public function validationDefault(Validator $validator): Validator {
-    $validator->integer('ldap_provisioner_id')->requirePresence('ldap_provisioner_id', 'create');
+    $validator->integer('ldap_schema_id')->requirePresence('ldap_schema_id', 'create');
     $validator->notEmptyString('objectclass');
     $validator->notEmptyString('attribute');
     $validator->allowEmptyString('type');

@@ -30,11 +30,38 @@
                     "id": {},
                     "ldap_provisioner_id": { "type": "integer", "foreignkey": { "table": "ldap_provisioners", "column": "id" } },
                     "plugin": { "type": "string", "size": 128 },
-                    "status": { "type": "string", "size": 2 },
+                    "status": { "type": "enum" },
                     "description": { "type": "string", "size": 128 }
                 },
                 "indexes": {
                     "ldap_schemas_i1": { "columns": [ "ldap_provisioner_id" ] }
+                }
+            },
+            "person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
+                },
+                "indexes": {
+                    "person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
+                }
+            },
+            "edu_person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
+                },
+                "indexes": {
+                    "edu_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
+                }
+            },
+            "vo_person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
+                },
+                "indexes": {
+                    "vo_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
                 }
             },
             "ldap_provisioner_attributes": {

@@ -34,6 +34,8 @@ use Cake\ORM\Table;
 use Cake\Validation\Validator;
 use App\Lib\Enum\ProvisioningEligibilityEnum;
 use App\Lib\Enum\ProvisioningStatusEnum;
+use Cake\ORM\TableRegistry;
+use App\Lib\Enum\SuspendableStatusEnum;
 
 class LdapProvisionersTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -77,13 +79,6 @@ class LdapProvisionersTable extends Table {
 
     $this->setDisplayField('server_id');
 
-    $this->hasMany('LdapProvisionerAttributes', [
-      'className' => 'LdapConnector.LdapProvisionerAttributes',
-      'foreignKey' => 'ldap_provisioner_id',
-      'dependent' => true,
-      'cascadeCallbacks' => true
-    ]);
-
     // We now link to the new Pluggable Model manager for schemas
     $this->hasMany('LdapSchemas', [
       'className' => 'LdapConnector.LdapSchemas',
@@ -122,6 +117,44 @@ class LdapProvisionersTable extends Table {
     // Declare supported models for provisioning
     $this->setProvisionableModels(['People', 'Groups']);
   }
+
+  /**
+   * After saving a new LdapProvisioner, auto-create one LdapSchema row
+   * per available ldap_schema plugin so they are ready to be enabled.
+   *
+   * @param EventInterface $event Event
+   * @param EntityInterface $entity Entity (ie: Co)
+   * @param ArrayObject $options Save options
+   * @return bool                     True on success
+   * @since COmanage Registry v5.3.0
+   */
+  public function localAfterSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): bool {
+    // Only run on create, not on update
+    if (!$entity->isNew()) {
+      return true;
+    }
+
+    $LdapSchemas = TableRegistry::getTableLocator()->get('LdapConnector.LdapSchemas');
+    $Plugins = TableRegistry::getTableLocator()->get('Plugins');
+
+    // Get all active ldap_schema plugin models, e.g.
+    // ['LdapConnector.EduPersonSchema' => 'LdapConnector.EduPersonSchema', ...]
+    $availableSchemas = $Plugins->getActivePluginModels('ldap_schema');
+
+    foreach ($availableSchemas as $pluginName) {
+      // Each schema starts as Suspended so the admin must explicitly enable it
+      $schemaEntity = $LdapSchemas->newEntity([
+        'ldap_provisioner_id' => $entity->id,
+        'plugin'              => $pluginName,
+        'status'              => SuspendableStatusEnum::Suspended,
+      ]);
+
+      $LdapSchemas->save($schemaEntity, ['validate' => false, 'checkRules' => false]);
+    }
+
+    return true;
+  }
+
 
   /**
    * Default validation rules for the table.

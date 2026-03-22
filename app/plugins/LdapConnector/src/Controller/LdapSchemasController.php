@@ -5,6 +5,7 @@ namespace LdapConnector\Controller;
 
 use App\Controller\StandardPluggableController;
 use Cake\Event\EventInterface;
+use Cake\ORM\TableRegistry;
 
 class LdapSchemasController extends StandardPluggableController {
 

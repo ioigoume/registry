@@ -25,6 +25,9 @@
 msgid "controller.LdapProvisioners"
 msgstr "{0,plural,=1{LDAP Provisioner} other{LDAP Provisioners}}"
 
+msgid "controller.LdapSchemas"
+msgstr "{0,plural,=1{LDAP Schema} other{LDAP Schemas}}"
+
 msgid "operation.resync"
 msgstr "Resync Data"
 

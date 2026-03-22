@@ -30,14 +30,40 @@ declare(strict_types=1);
 namespace LdapConnector\Model\Table;
 
 use Cake\ORM\Table;
+use Cake\Validation\Validator;
 
 class PersonSchemaTable extends Table {
+  use \App\Lib\Traits\AutoViewVarsTrait;
+  use \App\Lib\Traits\ChangelogBehaviorTrait;
+  use \App\Lib\Traits\CoLinkTrait;
+  use \App\Lib\Traits\HistoryTrait;
+  use \App\Lib\Traits\LabeledLogTrait;
+  use \App\Lib\Traits\PermissionsTrait;
+  use \App\Lib\Traits\PrimaryLinkTrait;
+  use \App\Lib\Traits\TableMetaTrait;
+  use \App\Lib\Traits\ValidationTrait;
 
   public function initialize(array $config): void {
     parent::initialize($config);
 
-    // This model does not have a corresponding database table
-    $this->setTable(false);
+    $this->addBehavior('Changelog');
+    $this->addBehavior('Log');
+    $this->addBehavior('Timestamp');
+
+    $this->setPrimaryLink(['ldap_schema_id']);
+
+
+    $this->setPermissions([
+      'entity' => [
+        'delete' => ['platformAdmin', 'coAdmin'],
+        'edit'   => ['platformAdmin', 'coAdmin'],
+        'view'   => ['platformAdmin', 'coAdmin']
+      ],
+      'table' => [
+        'add'   => ['platformAdmin', 'coAdmin'],
+        'index' => ['platformAdmin', 'coAdmin']
+      ]
+    ]);
   }
 
   /**
@@ -61,6 +87,10 @@ class PersonSchemaTable extends Table {
             'multiple' => false
           ],
           'userPassword' => [
+            'required' => false,
+            'multiple' => true
+          ],
+          'pwdAccountLockedTime' => [
             'required' => false,
             'multiple' => true
           ]
@@ -119,5 +149,11 @@ class PersonSchemaTable extends Table {
     }
 
     return $attributes;
+  }
+
+  public function validationDefault(Validator $validator): Validator {
+    $validator->integer('ldap_schema_id')->requirePresence('ldap_schema_id', 'create');
+
+    return $validator;
   }
 }
