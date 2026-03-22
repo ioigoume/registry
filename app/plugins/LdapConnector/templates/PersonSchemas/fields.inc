@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry EduPerson Schema Entity
+ * COmanage Registry Servers Fields
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -20,23 +20,23 @@
  * limitations under the License.
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
- * @package       registry-plugins
- * @since         COmanage Registry v5.3.0
+ * @package       registry
+ * @since         COmanage Registry v5.0.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
-declare(strict_types=1);
+$fields = [
+//  'description',
+//  'status',
+//  'plugin' => [
+//    'labelIsTextOnly' => true
+//  ]
+];
 
-namespace CoreSchema\Model\Entity;
-
-use Cake\ORM\Entity;
-
-class EduPersonSchema extends Entity {
-  use \App\Lib\Traits\EntityMetaTrait;
-
-  protected array $_accessible = [
-    '*' => true,
-    'id' => false,
-    'slug' => false,
-  ];
-}
+$subnav = [
+  'tabs' => ['LdapConnector.LdapSchemas', 'LdapConnector.Plugin'],
+  'action' => [
+    'LdapConnector.LdapSchemas' => ['edit'],
+    'LdapConnector.Plugin' => ['edit'],
+  ]
+];

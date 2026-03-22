@@ -29,8 +29,10 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Lib\Util\StringUtilities;
 use App\Model\Entity\ProvisioningTarget;
 use Cake\ORM\Table;
+use Cake\Utility\Inflector;
 use Cake\Validation\Validator;
 use App\Lib\Enum\ProvisioningEligibilityEnum;
 use App\Lib\Enum\ProvisioningStatusEnum;
@@ -80,17 +82,10 @@ class LdapProvisionersTable extends Table {
     $this->setDisplayField('server_id');
 
     // We now link to the new Pluggable Model manager for schemas
-    $this->hasMany('LdapSchemas', [
-      'className' => 'LdapConnector.LdapSchemas',
-      'foreignKey' => 'ldap_provisioner_id',
-      'dependent' => true,
-      'cascadeCallbacks' => true
-    ]);
-
-    $this->setProvisionableModels([
-      'People',
-      'Groups'
-    ]);
+    $this->hasMany('LdapConnector.LdapSchemas')
+      ->setDependent(true)
+      ->setForeignKey('ldap_provisioner_id')
+      ->setCascadeCallbacks(true);
 
     $this->setAutoViewVars([
       'servers' => [
@@ -142,11 +137,13 @@ class LdapProvisionersTable extends Table {
     $availableSchemas = $Plugins->getActivePluginModels('ldap_schema');
 
     foreach ($availableSchemas as $pluginName) {
+      $humanReadable = Inflector::humanize(Inflector::underscore(StringUtilities::pluginModel($pluginName)));
       // Each schema starts as Suspended so the admin must explicitly enable it
       $schemaEntity = $LdapSchemas->newEntity([
         'ldap_provisioner_id' => $entity->id,
         'plugin'              => $pluginName,
         'status'              => SuspendableStatusEnum::Suspended,
+        'description'         => $humanReadable . ' for Provisioner #' . $entity->id,
       ]);
 
       $LdapSchemas->save($schemaEntity, ['validate' => false, 'checkRules' => false]);

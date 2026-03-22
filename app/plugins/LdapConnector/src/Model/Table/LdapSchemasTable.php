@@ -12,11 +12,13 @@ class LdapSchemasTable extends Table {
   use \App\Lib\Traits\CoLinkTrait;
   use \App\Lib\Traits\HistoryTrait;
   use \App\Lib\Traits\LabeledLogTrait;
+  use \App\Lib\Traits\LayoutTrait;
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \App\Lib\Traits\PluggableModelTrait;
+
 
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -26,36 +28,32 @@ class LdapSchemasTable extends Table {
     $this->addBehavior('Timestamp');
 
     $this->setTableType(\App\Lib\Enum\TableTypeEnum::Configuration);
-    $this->setPrimaryLink(['ldap_provisioner_id']);
 
-    // Use 'joinType' => 'INNER' to avoid eager loading issues during initialization
-    $this->belongsTo('LdapProvisioners', [
-      'className' => 'LdapConnector.LdapProvisioners',
-      'foreignKey' => 'ldap_provisioner_id',
-      'joinType'   => 'INNER'
-    ]);
+    $this->belongsTo('LdapConnector.LdapProvisioners');
+//    $this->hasMany('LdapProvisionerAttributes')
+//      ->setDependent(true)
+//      ->setForeignKey('ldap_schema_id')
+//      ->setCascadeCallbacks(true);
 
-    $this->hasMany('LdapProvisionerAttributes', [
-      'className' => 'LdapConnector.LdapProvisionerAttributes',
-      'foreignKey' => 'ldap_schema_id',
-      'dependent' => true,
-      'cascadeCallbacks' => true
-    ]);
+    $this->setPrimaryLink(['LdapConnector.ldap_provisioner_id']);
+    $this->setRequiresCO(true);
 
-    // Dynamically binds EduPersonSchema, PersonSchema, VoPersonSchema
-    // (and any future ldap_schema plugins) as hasOne associations.
-    // The foreign key used is ldap_schema_id (derived from this table name).
     $this->setPluginRelations();
 
     $this->setAutoViewVars([
+      'plugins' => [
+        'type'        => 'plugin',
+        'pluginType'  => 'ldap_schema'
+      ],
       'statuses' => [
         'type'  => 'enum',
         'class' => 'SuspendableStatusEnum'
-      ],
+      ]
     ]);
 
     $this->setPermissions([
       'entity' => [
+        'configure' => ['platformAdmin', 'coAdmin'],
         'delete' => ['platformAdmin', 'coAdmin'],
         'edit' => ['platformAdmin', 'coAdmin'],
         'view' => ['platformAdmin', 'coAdmin']
@@ -70,6 +68,11 @@ class LdapSchemasTable extends Table {
 
   public function validationDefault(Validator $validator): Validator {
     $schema = $this->getSchema();
+
+    $validator->add('ldap_provisioner_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('ldap_provisioner_id');
 
     $validator->integer('ldap_provisioner_id')->requirePresence('ldap_provisioner_id', 'create');
     $this->registerStringValidation($validator, $schema, 'plugin', true);

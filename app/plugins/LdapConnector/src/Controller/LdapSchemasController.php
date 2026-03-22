@@ -5,16 +5,22 @@ namespace LdapConnector\Controller;
 
 use App\Controller\StandardPluggableController;
 use Cake\Event\EventInterface;
-use Cake\ORM\TableRegistry;
+use Cake\Http\Response;
 
 class LdapSchemasController extends StandardPluggableController {
 
   protected array $paginate = [
     'order' => [
-      'LdapSchemas.id' => 'asc'
+      'LdapSchemas.description' => 'asc'
     ]
   ];
 
+  /**
+   * Callback run prior to the request render.
+   *
+   * @param EventInterface $event Cake Event
+   * @return Response|void|null
+   */
   public function beforeRender(EventInterface $event) {
     $link = $this->getPrimaryLink(true);
 

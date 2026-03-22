@@ -33,7 +33,7 @@ namespace App\Controller;
 use Cake\Log\Log;
 use App\Lib\Util\StringUtilities;
 
-class StandardPluggableController extends StandardController {
+class StandardPluggableController extends StandardPluginController {
   /**
    * Redirect into the edit view of the instantiated plugin.
    *

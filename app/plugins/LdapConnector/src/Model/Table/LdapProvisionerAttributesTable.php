@@ -42,6 +42,7 @@ class LdapProvisionerAttributesTable extends Table {
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
+  use \App\Lib\Traits\LayoutTrait;
 
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -49,10 +50,12 @@ class LdapProvisionerAttributesTable extends Table {
     $this->addBehavior('Changelog');
     $this->addBehavior('Timestamp');
 
-    $this->belongsTo('LdapSchemas', [
-      'className' => 'LdapConnector.LdapSchemas',
+    $this->belongsTo('LdapConnector.LdapSchemas', [
       'foreignKey' => 'ldap_schema_id'
     ]);
+
+    $this->setPrimaryLink(['provisioning_target_id']);
+    $this->setRequiresCO(true);
 
     $this->setPermissions([
       'entity' => [

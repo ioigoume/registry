@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry VoPerson Schema Entity
+ * COmanage Registry LDAP Connector Person Schema Controller
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -27,16 +27,35 @@
 
 declare(strict_types=1);
 
-namespace LdapConnector\Model\Entity;
+namespace LdapConnector\Controller;
 
-use Cake\ORM\Entity;
+use App\Controller\StandardPluginController;
+use Cake\Event\EventInterface;
+use Cake\Http\Response;
 
-class VoPersonSchema extends Entity {
-  use \App\Lib\Traits\EntityMetaTrait;
+class PersonSchemasController extends StandardPluginController {
 
-  protected array $_accessible = [
-    '*' => true,
-    'id' => false,
-    'slug' => false,
+  protected array $paginate = [
+    'order' => [
+      'PersonSchemas.id' => 'asc'
+    ]
   ];
+
+  /**
+   * Callback run prior to the request render.
+   *
+   * @param EventInterface $event Cake Event
+   * @return Response|void|null
+   */
+  public function beforeRender(EventInterface $event) {
+    $link = $this->getPrimaryLink(true);
+
+    if(!empty($link->value)) {
+      $this->set('vv_bc_parent_obj', $this->PersonSchemas->LdapSchemas->get($link->value));
+      $this->set('vv_bc_parent_displayfield', $this->PersonSchemas->LdapSchemas->getDisplayField());
+      $this->set('vv_bc_parent_primarykey', $this->PersonSchemas->LdapSchemas->getPrimaryKey());
+    }
+
+    return parent::beforeRender($event);
+  }
 }

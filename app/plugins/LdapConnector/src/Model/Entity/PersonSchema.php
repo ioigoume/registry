@@ -27,7 +27,7 @@
 
 declare(strict_types=1);
 
-namespace CoreSchema\Model\Entity;
+namespace LdapConnector\Model\Entity;
 
 use Cake\ORM\Entity;
 

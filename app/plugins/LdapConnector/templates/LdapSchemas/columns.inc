@@ -41,6 +41,15 @@ $indexColumns = [
   ]
 ];
 
+$subnav = [
+  'tabs' => ['ProvisioningTargets', 'LdapConnector.LdapProvisioners', 'LdapConnector.LdapSchemas'],
+  'action' => [
+    'ProvisioningTargets' => ['edit'],
+    'LdapConnector.LdapProvisioners' => ['edit'],
+    'LdapConnector.LdapSchemas' => ['index'],
+  ]
+];
+
 // $rowActions appear as row-level menu items in the index view gear icon
 $rowActions = [
   [

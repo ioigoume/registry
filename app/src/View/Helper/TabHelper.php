@@ -253,7 +253,7 @@ class TabHelper extends Helper
     $vv_primary_link = $this->getView()->get('vv_primary_link');
     $vv_bc_title_links = $this->getView()->get('vv_bc_title_links');
     $request = $this->getView()->getRequest();
-    $curController = $request->getParam('controller');
+    $curController = StringUtilities::getQualifiedName($request->getParam('plugin'), $request->getParam('controller'));
     $vv_sub_nav_attributes = $this->getView()->get('vv_sub_nav_attributes');
     $tab_actions = !$isNested ? $vv_sub_nav_attributes['action'] :  $vv_sub_nav_attributes['nested']['action'];
     $tabs = !$isNested ? $vv_sub_nav_attributes['tabs'] :  $vv_sub_nav_attributes['nested']['tabs'];

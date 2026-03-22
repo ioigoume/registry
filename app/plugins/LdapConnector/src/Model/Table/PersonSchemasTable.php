@@ -32,7 +32,7 @@ namespace LdapConnector\Model\Table;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
-class PersonSchemaTable extends Table {
+class PersonSchemasTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
   use \App\Lib\Traits\ChangelogBehaviorTrait;
   use \App\Lib\Traits\CoLinkTrait;
@@ -50,7 +50,9 @@ class PersonSchemaTable extends Table {
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');
 
-    $this->setPrimaryLink(['ldap_schema_id']);
+    $this->belongsTo('LdapSchemas');
+
+    $this->setPrimaryLink(['LdapConnector.ldap_schema_id']);
 
 
     $this->setPermissions([
@@ -152,7 +154,10 @@ class PersonSchemaTable extends Table {
   }
 
   public function validationDefault(Validator $validator): Validator {
-    $validator->integer('ldap_schema_id')->requirePresence('ldap_schema_id', 'create');
+    $validator->add('ldap_schema_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('ldap_schema_id');
 
     return $validator;
   }

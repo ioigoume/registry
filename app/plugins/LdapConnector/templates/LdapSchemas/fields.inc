@@ -33,6 +33,10 @@ $fields = [
   ]
 ];
 
-$fields = array_merge($fields, include(ROOT . DS . 'templates' . DS . 'Standard/metadata.inc'));
-
-$subnav = 'standard';
+$subnav = [
+  'tabs' => ['LdapConnector.LdapSchemas', 'LdapConnector.Plugin'],
+  'action' => [
+    'LdapConnector.LdapSchemas' => ['edit'],
+    'LdapConnector.Plugin' => ['edit'],
+  ]
+];

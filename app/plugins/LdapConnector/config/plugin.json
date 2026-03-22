@@ -3,13 +3,8 @@
         "provisioning_target": [
             "LdapProvisioners"
         ],
-        "external_identity_source": [
-            "LdapSources"
-        ],
         "ldap_schema": [
-            "EduPersonSchema",
-            "PersonSchema",
-            "VoPersonSchema"
+            "PersonSchema"
         ]
     },
     "schema": {
@@ -44,24 +39,6 @@
                 },
                 "indexes": {
                     "person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
-                }
-            },
-            "edu_person_schemas": {
-                "columns": {
-                    "id": {},
-                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
-                },
-                "indexes": {
-                    "edu_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
-                }
-            },
-            "vo_person_schemas": {
-                "columns": {
-                    "id": {},
-                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
-                },
-                "indexes": {
-                    "vo_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
                 }
             },
             "ldap_provisioner_attributes": {
