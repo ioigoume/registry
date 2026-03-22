@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry VoPerson Schema Entity
+ * COmanage Registry LDAPProvisioner Links
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -21,22 +21,17 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
-declare(strict_types=1);
-
-namespace CoreSchema\Model\Entity;
-
-use Cake\ORM\Entity;
-
-class VoPersonSchema extends Entity {
-  use \App\Lib\Traits\EntityMetaTrait;
-
-  protected array $_accessible = [
-    '*' => true,
-    'id' => false,
-    'slug' => false,
-  ];
-}
+$topLinks[] = [
+  'icon'  => 'history',
+  'order' => 'Default',
+  'label' => __d('ldap_connector', 'operation.resync'),
+  'link'  => [
+    'action'      => 'resync',
+    $vv_obj->id
+  ],
+  'class' => ''
+];

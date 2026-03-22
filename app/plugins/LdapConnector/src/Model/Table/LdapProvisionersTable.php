@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -36,8 +36,11 @@ use App\Lib\Enum\ProvisioningEligibilityEnum;
 use App\Lib\Enum\ProvisioningStatusEnum;
 
 class LdapProvisionersTable extends Table {
+  use \App\Lib\Traits\AutoViewVarsTrait;
   use \App\Lib\Traits\ChangelogBehaviorTrait;
   use \App\Lib\Traits\CoLinkTrait;
+  use \App\Lib\Traits\HistoryTrait;
+  use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\ProvisionerTrait;
@@ -53,7 +56,7 @@ class LdapProvisionersTable extends Table {
    *
    * @param array $config The configuration options passed to the method.
    * @return void
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -65,13 +68,14 @@ class LdapProvisionersTable extends Table {
     $this->setTableType(\App\Lib\Enum\TableTypeEnum::Configuration);
     $this->setPrimaryLink(['provisioning_target_id']);
     $this->setRequiresCO(true);
+    $this->setAllowLookupPrimaryLink(['resync']);
 
     // Associations
+    // Define associations
     $this->belongsTo('ProvisioningTargets');
-    $this->belongsTo('LdapServers', [
-      'className' => 'CoreServer.LdapServers',
-      'foreignKey' => 'server_id'
-    ]);
+    $this->belongsTo('Servers');
+
+    $this->setDisplayField('server_id');
 
     $this->hasMany('LdapProvisionerAttributes', [
       'className' => 'LdapConnector.LdapProvisionerAttributes',
@@ -93,15 +97,25 @@ class LdapProvisionersTable extends Table {
       'Groups'
     ]);
 
+    $this->setAutoViewVars([
+      'servers' => [
+        'type' => 'plugin',
+        'model' => 'CoreServer.LdapServers'
+      ]
+    ]);
+
     $this->setPermissions([
+      // Actions that operate over an entity (ie: require an $id)
       'entity' => [
-        'delete' => false, // Delete the pluggable object instead
-        'edit' => ['platformAdmin', 'coAdmin'],
-        'view' => ['platformAdmin', 'coAdmin']
+        'delete' =>   false, // Delete the pluggable object instead
+        'edit' =>     ['platformAdmin', 'coAdmin'],
+        'resync' =>   ['platformAdmin', 'coAdmin'],
+        'view' =>     ['platformAdmin', 'coAdmin']
       ],
+      // Actions that operate over a table (ie: do not require an $id)
       'table' => [
-        'add' => false,
-        'index' => ['platformAdmin', 'coAdmin']
+        'add' =>      ['platformAdmin', 'coAdmin'],
+        'index' =>    ['platformAdmin', 'coAdmin']
       ]
     ]);
 
@@ -116,25 +130,35 @@ class LdapProvisionersTable extends Table {
    *
    * @param Validator $validator The validator object.
    * @return Validator
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   public function validationDefault(Validator $validator): Validator {
     $schema = $this->getSchema();
 
-    $validator->integer('provisioning_target_id')->requirePresence('provisioning_target_id', 'create');
-    $validator->integer('server_id')->requirePresence('server_id', 'create');
+    $validator->add('provisioning_target_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('provisioning_target_id');
 
-    $this->registerStringValidation($validator, $schema, 'dn_attribute_name', true);
-    $this->registerStringValidation($validator, $schema, 'dn_identifier_type', true);
-    $this->registerStringValidation($validator, $schema, 'unconf_attr_mode', true);
+    $validator->add('server_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('server_id');
 
-    $this->registerStringValidation($validator, $schema, 'person_ocs', false);
-    $this->registerStringValidation($validator, $schema, 'group_ocs', false);
-    $this->registerStringValidation($validator, $schema, 'scope_suffix', false);
-
-    $validator->boolean('attr_opts')->allowEmptyString('attr_opts');
-
-    $validator->integer('cluster_id')->allowEmptyString('cluster_id');
+//    $validator->add('cluster_id', [
+//      'content' => ['rule' => 'isInteger']
+//    ]);
+//    $validator->allowEmptyString('cluster_id');
+//
+//    $this->registerStringValidation($validator, $schema, 'dn_attribute_name', true);
+//    $this->registerStringValidation($validator, $schema, 'dn_identifier_type', true);
+//    $this->registerStringValidation($validator, $schema, 'unconf_attr_mode', true);
+//
+//    $this->registerStringValidation($validator, $schema, 'person_ocs', false);
+//    $this->registerStringValidation($validator, $schema, 'group_ocs', false);
+//    $this->registerStringValidation($validator, $schema, 'scope_suffix', false);
+//
+//    $validator->boolean('attr_opts')->allowEmptyString('attr_opts');
 
     return $validator;
   }
@@ -149,7 +173,7 @@ class LdapProvisionersTable extends Table {
    * @param object $data Object data related to the provisioning request.
    * @param string|ProvisioningEligibilityEnum $eligibility Eligibility value for provisioning.
    * @return array Array containing provisioning result keys: status, comment, and identifier.
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   public function provision(
     ProvisioningTarget $provisioningTarget,
@@ -208,7 +232,7 @@ class LdapProvisionersTable extends Table {
    * @param int|null $groupId Optional group ID for the query.
    * @param int|null $personId Optional person ID for the query.
    * @return array Array with provisioning status keys: status, comment, and optional timestamp.
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   public function status(
     ProvisioningTarget $provisioningTarget,
@@ -275,7 +299,7 @@ class LdapProvisionersTable extends Table {
    * @param array  $attributes Attributes to return
    * @return array Search results
    * @throws \RuntimeException
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   protected function queryLdap(int $serverId, string $baseDn, string $filter, array $attributes = []): array {
     // Retrieve the established LDAP connection from CoreServer

@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -57,5 +57,16 @@ class LdapProvisionersController extends StandardPluginController {
     }
 
     return parent::beforeRender($event);
+  }
+
+  /**
+   * Resync all data, including Groups.
+   *
+   * @since  COmanage Registry v5.3.0
+   * @param  string $id LdapProvisioner ID
+   */
+
+  public function resync(string $id) {
+    // not yet implemented
   }
 }

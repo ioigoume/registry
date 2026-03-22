@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry EduPerson Schema Entity
+ * COmanage Registry VoPerson Schema Entity
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -21,17 +21,17 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
 declare(strict_types=1);
 
-namespace CoreSchema\Model\Entity;
+namespace LdapConnector\Model\Entity;
 
 use Cake\ORM\Entity;
 
-class EduPersonSchema extends Entity {
+class VoPersonSchema extends Entity {
   use \App\Lib\Traits\EntityMetaTrait;
 
   protected array $_accessible = [

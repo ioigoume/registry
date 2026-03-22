@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry LDAP Provisioners Entity
+ * COmanage Registry LdapConnector LDAO Attributes Table
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -21,22 +21,41 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
 declare(strict_types=1);
 
-namespace LdapConnector\Model\Entity;
+namespace LdapConnector\Model\Table;
 
-use Cake\ORM\Entity;
+use Cake\ORM\Table;
+use Cake\Validation\Validator;
 
-class LdapProvisioner extends Entity {
-  use \App\Lib\Traits\EntityMetaTrait;
+class LdapProvisionerAttributesTable extends Table {
+  use \App\Lib\Traits\ChangelogBehaviorTrait;
+  use \App\Lib\Traits\TableMetaTrait;
 
-  protected array $_accessible = [
-    '*' => true,
-    'id' => false,
-    'slug' => false,
-  ];
+  public function initialize(array $config): void {
+    parent::initialize($config);
+
+    $this->addBehavior('Changelog');
+    $this->addBehavior('Timestamp');
+
+    $this->belongsTo('LdapProvisioners', [
+      'className' => 'LdapConnector.LdapProvisioners',
+      'foreignKey' => 'ldap_provisioner_id'
+    ]);
+  }
+
+  public function validationDefault(Validator $validator): Validator {
+    $validator->integer('ldap_provisioner_id')->requirePresence('ldap_provisioner_id', 'create');
+    $validator->notEmptyString('objectclass');
+    $validator->notEmptyString('attribute');
+    $validator->allowEmptyString('type');
+    $validator->boolean('export');
+    $validator->boolean('use_org_value');
+
+    return $validator;
+  }
 }
