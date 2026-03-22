@@ -32,8 +32,11 @@ namespace LdapConnector\Model\Entity;
 use Cake\ORM\Entity;
 
 class LdapProvisioner extends Entity {
+  use \App\Lib\Traits\EntityMetaTrait;
+
   protected array $_accessible = [
     '*' => true,
     'id' => false,
+    'slug' => false,
   ];
 }
