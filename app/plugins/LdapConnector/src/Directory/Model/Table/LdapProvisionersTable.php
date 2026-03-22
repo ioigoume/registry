@@ -80,6 +80,14 @@ class LdapProvisionersTable extends Table {
       'cascadeCallbacks' => true
     ]);
 
+    // We now link to the new Pluggable Model manager for schemas
+    $this->hasMany('LdapSchemas', [
+      'className' => 'LdapConnector.LdapSchemas',
+      'foreignKey' => 'ldap_provisioner_id',
+      'dependent' => true,
+      'cascadeCallbacks' => true
+    ]);
+
     $this->setProvisionableModels([
       'People',
       'Groups'

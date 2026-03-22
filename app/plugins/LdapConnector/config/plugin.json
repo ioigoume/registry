@@ -5,6 +5,11 @@
         ],
         "external_identity_source": [
             "LdapSources"
+        ],
+        "ldap_schema": [
+            "EduPersonSchema",
+            "PersonSchema",
+            "VoPersonSchema"
         ]
     },
     "schema": {
@@ -12,34 +17,120 @@
             "ldap_provisioners": {
                 "columns": {
                     "id": {},
-                    "provisioning_target_id": { "type": "integer" },
-                    "server_id": { "type": "integer" },
-                    "dn_attribute_name": { "type": "string", "size": 64 },
-                    "dn_identifier_type": { "type": "string", "size": 32 },
-                    "person_ocs": { "type": "string", "size": 256 },
-                    "group_ocs": { "type": "string", "size": 256 },
-                    "scope_suffix": { "type": "string", "size": 256 },
-                    "unconf_attr_mode": { "type": "string", "size": 2 },
-                    "attr_opts": { "type": "boolean" },
-                    "cluster_id": { "type": "integer" }
+                    "provisioning_target_id": {
+                        "type": "integer"
+                    },
+                    "server_id": {
+                        "type": "integer"
+                    },
+                    "dn_attribute_name": {
+                        "type": "string",
+                        "size": 64
+                    },
+                    "dn_identifier_type": {
+                        "type": "string",
+                        "size": 32
+                    },
+                    "person_ocs": {
+                        "type": "string",
+                        "size": 256
+                    },
+                    "group_ocs": {
+                        "type": "string",
+                        "size": 256
+                    },
+                    "scope_suffix": {
+                        "type": "string",
+                        "size": 256
+                    },
+                    "unconf_attr_mode": {
+                        "type": "string",
+                        "size": 2
+                    },
+                    "attr_opts": {
+                        "type": "boolean"
+                    },
+                    "cluster_id": {
+                        "type": "integer"
+                    }
                 },
                 "indexes": {
-                    "ldap_provisioners_i1": { "columns": [ "provisioning_target_id" ] },
-                    "ldap_provisioners_i2": { "columns": [ "server_id" ] }
+                    "ldap_provisioners_i1": {
+                        "columns": [
+                            "provisioning_target_id"
+                        ]
+                    },
+                    "ldap_provisioners_i2": {
+                        "columns": [
+                            "server_id"
+                        ]
+                    }
                 }
             },
-        "ldap_provisioner_attributes": {
-            "columns": {
-                "id": {},
-                "ldap_provisioner_id": { "type": "integer", "foreignkey": { "table": "ldap_provisioners", "column": "id" } },
-                "objectclass": { "type": "string", "size": 128 },
-                "attribute": { "type": "string", "size": 128 },
-                "type": { "type": "string", "size": 128, "notnull": false },
-                "export": { "type": "boolean" },
-                "use_org_value": { "type": "boolean" }
+            "ldap_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_provisioner_id": {
+                        "type": "integer",
+                        "foreignkey": {
+                            "table": "ldap_provisioners",
+                            "column": "id"
+                        }
+                    },
+                    "plugin": {
+                        "type": "string",
+                        "size": 128
+                    },
+                    "status": {
+                        "type": "string",
+                        "size": 2
+                    },
+                    "description": {
+                        "type": "string",
+                        "size": 128
+                    }
+                },
+                "indexes": {
+                    "ldap_schemas_i1": {
+                        "columns": [
+                            "ldap_provisioner_id"
+                        ]
+                    }
+                }
             },
-            "indexes": {
-                "ldap_prov_attrs_i1": { "columns": [ "ldap_provisioner_id" ] }
+            "ldap_provisioner_attributes": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": {
+                        "type": "integer",
+                        "foreignkey": {
+                            "table": "ldap_schemas",
+                            "column": "id"
+                        }
+                    },
+                    "attribute": {
+                        "type": "string",
+                        "size": 128
+                    },
+                    "type": {
+                        "type": "string",
+                        "size": 128,
+                        "notnull": false
+                    },
+                    "export": {
+                        "type": "boolean"
+                    },
+                    "use_org_value": {
+                        "type": "boolean"
+                    }
+                },
+                "indexes": {
+                    "ldap_prov_attrs_i1": {
+                        "columns": [
+                            "ldap_schema_id"
+                        ]
+                    }
+                }
             }
         }
     }
