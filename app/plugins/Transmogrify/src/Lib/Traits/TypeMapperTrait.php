@@ -37,7 +37,7 @@ use Cake\Utility\Inflector;
 use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Transmogrify\Lib\Util\RawSqlQueries;
-use \App\Lib\Enum\MatchStrategyEnum;
+use App\Lib\Enum\MatchStrategyEnum;
 
 /**
  * Encapsulates all type mapping logic and helpers (map_type + specific wrappers).
@@ -306,7 +306,12 @@ trait TypeMapperTrait
     $connector = $base . 'Connector';
 
     if ($base !== '' && in_array($connector, $available, true)) {
-      return $connector . '.' . $pluralTable;
+      if ($base !== '' && in_array($connector, $available, true)) {
+        $mapped = $connector . '.' . $pluralTable;
+        if (\Cake\Core\App::className($mapped, 'Model/Table', 'Table') !== null) {
+          return $mapped;
+        }
+      }
     }
 
     // No mapping found
@@ -344,6 +349,20 @@ trait TypeMapperTrait
   protected function mapAuthenticatorPlugin(array $row): ?string
   {
     return $this->mapPlugin($row, 'Authenticator', 'Authenticator');
+  }
+
+  /**
+   * Map v4 Provisioner plugin name to v5 plugin model path.
+   *
+   * Examples:
+   *   LdapProvisioner -> LdapConnector.LdapProvisioner
+   *
+   * @param array $row Row data containing 'plugin'
+   * @return string|null
+   */
+  protected function mapProvisionerPlugin(array $row): ?string
+  {
+    return $this->mapPlugin($row, 'Provisioner', 'Provisioner');
   }
 
 

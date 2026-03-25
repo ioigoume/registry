@@ -1,8 +1,10 @@
 {
     "__COMMENT__": "Template for adding new table configurations to the Transmogrify mapping. Keys starting with double underscores (__) are ignored by processors and exist only for documentation.",
     "__EXAMPLE_TABLE_TEMPLATE__": {
-        "__INSTRUCTIONS__": "Copy this object, rename the key to your logical table name (eg, 'my_items'), and adjust values. Do NOT leave this example enabled in production.",
-        "__INSTRUCTIONS__": "When mapping legacy type fields, call the function-based mapper (eg, &map...Type) before configuring null for the old column name. The mapper still needs the original source column value, and performNoMapping() will unset that column once it sees a null mapping. In other words, always place the null mapping for the old column after the new field’s function mapping so the mapper can read the legacy value before it is removed.",
+        "__INSTRUCTIONS_1__": "Copy this object, rename the key to your logical table name (eg, 'my_items'), and adjust values. Do NOT leave this example enabled in production.",
+        "__INSTRUCTIONS_2__": "When mapping legacy type fields, call the function-based mapper (eg, &map...Type) before configuring null for the old column name. The mapper still needs the original source column value, and performNoMapping() will unset that column once it sees a null mapping. In other words, always place the null mapping for the old column after the new field’s function mapping so the mapper can read the legacy value before it is removed.",
+        "__INSTRUCTIONS_3__": "Columns new to v5 (not in v4) should be omitted entirely from the configuration.",
+        "__INSTRUCTIONS_4__": "Columns present in v4 but dropped in v5 must be mapped to null to be unset, and these mappings must go at the end of the fieldMap list.",
         "source": "cm_my_items",
         "displayField": "name",
         "addChangelog": true,
@@ -19,7 +21,7 @@
         "preRow": "beforeInsertMyItemRow",
         "postRow": "afterInsertMyItemRow",
         "fieldMap": {
-            "id": null,
+            "id": "id",
             "co_id": "co_id",
             "name": "name",
             "description": "details",
@@ -565,6 +567,25 @@
             "co_group_nesting_id": "group_nesting_id"
         },
         "dependencies": ["groups"]
+    },
+    "provisioning_targets": {
+        "source": "cm_co_provisioning_targets",
+        "displayField": "description",
+        "fieldMap": {
+            "plugin": "&mapProvisionerPlugin",
+            "provision_co_group_id": "provisioning_group_id",
+            "skip_org_identity_source_id": null
+        },
+        "dependencies": ["groups"]
+    },
+    "sql_provisioners": {
+        "source": "cm_co_sql_provisioner_targets",
+        "displayField": "provisioning_target_id",
+        "plugin": "ApiConnector",
+        "fieldMap": {
+            "co_provisioning_target_id": "provisioning_target_id"
+        },
+        "addChangelog": true
     },
     "group_members": {
         "source": "cm_co_group_members",
