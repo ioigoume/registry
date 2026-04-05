@@ -571,6 +571,7 @@
     "provisioning_targets": {
         "source": "cm_co_provisioning_targets",
         "displayField": "description",
+        "cache": ["id", "co_id"],
         "fieldMap": {
             "plugin": "&mapProvisionerPlugin",
             "provision_co_group_id": "provisioning_group_id",
@@ -920,5 +921,23 @@
             "sorid": "source_key"
         },
         "dependencies": ["api_sources"]
+    },
+    "provisioning_history_records": {
+        "source": "cm_co_provisioning_exports",
+        "displayField": "id",
+        "fieldMap": {
+            "status": "=P",
+            "subject_model": "&mapToSubjectModel",
+            "subject_id": "&mapToSubjectId",
+            "co_provisioning_target_id": "provisioning_target_id",
+            "comment": "=Record Exported",
+            "co_person_id": "person_id",
+            "co_group_id": "group_id",
+            "co_email_list_id": null,
+            "co_service_id": null,
+            "exporttime": null
+        },
+        "addChangelog": true,
+        "dependencies": ["groups", "people", "provisioning_targets"]
     }
 }

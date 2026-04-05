@@ -187,6 +187,72 @@ trait ManageDefaultsTrait
     );
   }
 
+  
+  /**
+   * Determine the subject model ID ("People" or "Groups") for a given row.
+   *
+   * This method evaluates whether the row corresponds to a person or a group
+   * based on the presence of either `co_person_id` or `co_group_id`, ensuring
+   * that exactly one of these fields is populated.
+   *
+   * @param array $row Row data containing subject identifiers
+   * @return string Either "People" or "Groups" based on the input data
+   * @throws \RuntimeException If neither or both `co_person_id` and `co_group_id` are set
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapToSubjectModel(array $row): string
+  {
+    $personId = $row['co_person_id'] ?? null;
+    $groupId  = $row['co_group_id'] ?? null;
+
+    $hasPerson = ($personId !== null && $personId !== '');
+    $hasGroup  = ($groupId !== null && $groupId !== '');
+
+    if($hasPerson xor $hasGroup) {
+      return $hasPerson ? 'People' : 'Groups';
+    }
+
+    $exportId = $row['id'] ?? '(unknown)';
+
+    throw new \RuntimeException(
+      "Invalid cm_co_provisioning_exports row {$exportId}: exactly one of co_person_id or co_group_id must be set"
+    );
+  }
+
+
+  /**
+   * Determine the subject ID ("People" or "Groups") for a given row.
+   *
+   * This method evaluates whether the row corresponds to a person or a group
+   * based on the presence of either `co_person_id` or `co_group_id`, ensuring
+   * that exactly one of these fields is populated, and returns the corresponding ID.
+   *
+   * @param array $row Row data containing subject identifiers
+   * @return int|null ID of the person or group, or null if neither can be determined
+   * @throws \RuntimeException If neither or both `co_person_id` and `co_group_id` are set
+   * @since  COmanage Registry v5.2.0
+   */
+  protected function mapToSubjectId(array $row): ?int
+  {
+    $personId = $row['co_person_id'] ?? null;
+    $groupId  = $row['co_group_id'] ?? null;
+
+    $hasPerson = ($personId !== null && $personId !== '');
+    $hasGroup  = ($groupId !== null && $groupId !== '');
+
+    // Exactly one of co_person_id / co_group_id must be set.
+    if($hasPerson xor $hasGroup) {
+      return $hasPerson ? (int)$personId : (int)$groupId;
+    }
+
+    $exportId = $row['id'] ?? '(unknown)';
+
+    throw new \RuntimeException(
+      "Invalid provisioning export row {$exportId}: exactly one of co_person_id or co_group_id must be set"
+    );
+  }
+
+
   /**
    * Insert default CO Settings for COs that don't have settings.
    *
