@@ -29,6 +29,7 @@ declare(strict_types = 1);
 
 namespace App\Lib\Util;
 
+use Cake\Core\Plugin;
 use Cake\ORM\TableRegistry;
 use \Cake\Utility\Inflector;
 
@@ -493,6 +494,42 @@ class StringUtilities {
       return $model;
     }
     return $s;
+  }
+
+
+  /**
+   * Convert a foreign key into the full qualified (plugin) model name (eg: Reports.Report).
+   *
+   * @param string $foreignKey     Foreign key name (eg: report_id)
+   * @return string                Pluralized plugin model name.
+   * @since  COmanage Registry v5.2.0
+   */
+  public static function foreignKeyToQualifiedModelName(string $foreignKey): string {
+    $primaryLinkModelName = StringUtilities::foreignKeyToClassName($foreignKey);
+    
+    return self::modelNameToQualifiedModelName($primaryLinkModelName);
+  }
+
+
+  /**
+   * Determine the qualified model name for a given model, taking into account plugins.
+   *
+   * @param string $modelName Model name to qualify with plugin if applicable.
+   * @return string           Fully qualified plugin name or base model name if no plugin.
+   * @since  COmanage Registry v5.2.0
+   */
+  public static function modelNameToQualifiedModelName(string $modelName): string {
+    $plugin = null;
+    if (!class_exists('App\\Model\\Table\\' . $modelName . 'Table')) {
+      foreach (Plugin::loaded() as $loadedPlugin) {
+        if (class_exists($loadedPlugin . '\\Model\\Table\\' . $modelName . 'Table')) {
+          $plugin = $loadedPlugin;
+          break;
+        }
+      }
+    }
+
+    return StringUtilities::qualifyModelPath($modelName, $plugin);
   }
 
   /**

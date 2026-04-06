@@ -230,7 +230,8 @@ class TableUtilities {
     $collection = $db->getSchemaCollection();
     $listOfTables = $collection->listTables();
 
-    $primaryLinkModelName = StringUtilities::foreignKeyToClassName(($primaryLinkKey));
+    $primaryLinkModelName = StringUtilities::foreignKeyToQualifiedModelName($primaryLinkKey);
+
     // Check if the table exists.
     // We can not handle
 
@@ -259,7 +260,7 @@ class TableUtilities {
           && $col !== $primaryLinkKey
           && str_ends_with($col, '_id')
         ) {
-          $fkModel = StringUtilities::foreignKeyToClassName(($col));
+          $fkModel = StringUtilities::foreignKeyToQualifiedModelName(($col));
           $fk_table = Inflector::underscore($fkModel);
           if (\in_array($fk_table, $listOfTables, true)) {
             self::treeTraversalFromPrimaryLink($col, $val, $results);

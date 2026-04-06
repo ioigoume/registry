@@ -119,7 +119,8 @@ class TabHelper extends Helper
       }
 
       // I will get the id from the associated ids table
-      $url[] = $vv_associated_ids[$controller];
+      $modelPath = StringUtilities::qualifyModelPath($controller, $plugin);
+      $url[] = $vv_associated_ids[$modelPath];
     } else {
       $url[] = $curId;
     }
@@ -145,7 +146,12 @@ class TabHelper extends Helper
     // Generate the ModelName and instantiate the linked Table
     $modelName = StringUtilities::foreignKeyToClassName($linkFilterForeignKey);
     $table = TableRegistry::getTableLocator()->get($modelName);
-    $linkFilterId = $vv_associated_ids[Inflector::pluralize($modelName)] ?? null;
+
+    $pluralModelName = Inflector::pluralize($modelName);
+    $linkFilterId = $vv_associated_ids[$pluralModelName]
+      ?? current(array_filter($vv_associated_ids, fn($k) => str_ends_with($k, '.' . $pluralModelName), ARRAY_FILTER_USE_KEY))
+      ?: null;
+
     if($linkFilterId !== null) {
       return (int)$linkFilterId;
     }
@@ -265,7 +271,7 @@ class TabHelper extends Helper
     // Get the ids of all the associated Model records
     $results = [];
     if ($request->getQuery($vv_primary_link) !== null) {
-      TableUtilities::treeTraversalFromPrimaryLink($vv_primary_link, (int)$tid, $results, );
+      TableUtilities::treeTraversalFromPrimaryLink($vv_primary_link, (int)$tid, $results);
     } else {
       TableUtilities::treeTraversalFromId($curController, (int)$tid, $results);
     }
@@ -392,7 +398,7 @@ class TabHelper extends Helper
       [$plugin, $modelName] = explode('.', $tab);
     }
 
-    $modelsTable = TableRegistry::getTableLocator()->get($fullModelsName);
+    $modelsTable = TableRegistry::getTableLocator()->get(Inflector::pluralize($fullModelsName));
     $primary_link_list = $modelsTable->getPrimaryLinks();
     $primary_link = null;
     if(count($primary_link_list) > 1) {
@@ -513,7 +519,7 @@ class TabHelper extends Helper
   public function retrievePluginName(string $tab, int $curId): string
   {
     // Get the name of the Core Model
-    [$coreModel, $dummy] = explode('.', $tab);
+    $coreModel = substr($tab, 0, strrpos($tab, '.'));
     $ModelTable = TableRegistry::getTableLocator()->get($coreModel);
     $response = $ModelTable
       ->find()
