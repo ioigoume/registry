@@ -3,8 +3,18 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+/**
+ * LdapSchemasTable
+ *
+ * This class represents the table definition for LDAP Schemas within the LdapConnector plugin.
+ *
+ * @link   https://www.internet2.edu/comanage COmanage Project
+ * @since  COmanage Registry v5.2.0
+ */
+
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use \Cake\ORM\TableRegistry;
 
 class LdapSchemasTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -20,6 +30,15 @@ class LdapSchemasTable extends Table {
   use \App\Lib\Traits\PluggableModelTrait;
 
 
+  /**
+   * Initialize method
+   *
+   * Configures the LdapSchemasTable, including behaviors, associations, and other table settings.
+   *
+   * @param array $config Table configuration array.
+   * @return void
+   * @since  COmanage Registry v5.2.0
+   */
   public function initialize(array $config): void {
     parent::initialize($config);
 
@@ -37,6 +56,7 @@ class LdapSchemasTable extends Table {
 
     $this->setPrimaryLink(['LdapConnector.ldap_provisioner_id']);
     $this->setRequiresCO(true);
+    $this->setDisplayField('description');
 
     $this->setPluginRelations();
 
@@ -66,6 +86,41 @@ class LdapSchemasTable extends Table {
     ]);
   }
 
+  /**
+   * After saving a new LdapSchema, auto-create the corresponding schema plugin row.
+   *
+   * @param \Cake\Event\EventInterface $event Event
+   * @param \Cake\Datasource\EntityInterface $entity Entity
+   * @param \ArrayObject $options Save options
+   * @return bool
+   * @since COmanage Registry v5.2.0
+   */
+  public function localAfterSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): bool {
+    if (!$entity->isNew() || empty($entity->plugin)) {
+      return true;
+    }
+
+    // Derive the Table alias from the plugin string, e.g. LdapConnector.PersonSchemas
+    $schemaTable = TableRegistry::getTableLocator()->get($entity->plugin);
+
+    $schemaRow = $schemaTable->newEntity([
+      'ldap_schema_id' => $entity->id,
+    ]);
+
+    $schemaTable->save($schemaRow, ['validate' => false, 'checkRules' => false]);
+
+    return true;
+  }
+
+  /**
+   * Default validation rules
+   *
+   * Validates the default schema for the LDAP Schema table.
+   *
+   * @param \Cake\Validation\Validator $validator Validator instance.
+   * @return \Cake\Validation\Validator
+   * @since  COmanage Registry v5.2.0
+   */
   public function validationDefault(Validator $validator): Validator {
     $schema = $this->getSchema();
 

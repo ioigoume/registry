@@ -4,7 +4,7 @@
             "LdapProvisioners"
         ],
         "ldap_schema": [
-            "PersonSchema"
+            "PersonSchemas"
         ]
     },
     "schema": {
@@ -35,10 +35,58 @@
             "person_schemas": {
                 "columns": {
                     "id": {},
-                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } }
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } },
+                    "export_user_password":           { "type": "boolean", "notnull": false },
+                    "export_pwd_account_locked_time": { "type": "boolean", "notnull": false }
                 },
                 "indexes": {
                     "person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
+                }
+            },
+            "organizational_person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } },
+                    "export_title":                      { "type": "boolean", "notnull": false },
+                    "export_ou":                         { "type": "boolean", "notnull": false },
+                    "export_telephone_number":           { "type": "boolean", "notnull": false },
+                    "telephone_number_type":             { "type": "string", "size": 32, "notnull": false },
+                    "export_facsimile_telephone_number": { "type": "boolean", "notnull": false },
+                    "facsimile_telephone_number_type":   { "type": "string", "size": 32, "notnull": false },
+                    "export_street":                     { "type": "boolean", "notnull": false },
+                    "export_l":                          { "type": "boolean", "notnull": false },
+                    "export_st":                         { "type": "boolean", "notnull": false },
+                    "export_postal_code":                { "type": "boolean", "notnull": false },
+                    "address_type":                      { "type": "string", "size": 32, "notnull": false }
+                },
+                "indexes": {
+                    "org_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
+                }
+            },
+            "inet_org_person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": { "type": "integer", "foreignkey": { "table": "ldap_schemas", "column": "id" } },
+                    "export_given_name":       { "type": "boolean", "notnull": false },
+                    "export_display_name":     { "type": "boolean", "notnull": false },
+                    "export_o":                { "type": "boolean", "notnull": false },
+                    "export_labeled_uri":      { "type": "boolean", "notnull": false },
+                    "labeled_uri_type":        { "type": "string", "size": 32, "notnull": false },
+                    "export_mail":             { "type": "boolean", "notnull": false },
+                    "mail_type":               { "type": "string", "size": 32, "notnull": false },
+                    "mail_use_org_value":      { "type": "boolean", "notnull": false },
+                    "export_mobile":           { "type": "boolean", "notnull": false },
+                    "mobile_type":             { "type": "string", "size": 32, "notnull": false },
+                    "export_employee_number":  { "type": "boolean", "notnull": false },
+                    "employee_number_type":    { "type": "string", "size": 32, "notnull": false },
+                    "export_employee_type":    { "type": "boolean", "notnull": false },
+                    "export_room_number":      { "type": "boolean", "notnull": false },
+                    "export_uid":              { "type": "boolean", "notnull": false },
+                    "uid_type":                { "type": "string", "size": 32, "notnull": false },
+                    "uid_use_org_value":       { "type": "boolean", "notnull": false }
+                },
+                "indexes": {
+                    "inet_org_person_schemas_i1": { "columns": [ "ldap_schema_id" ] }
                 }
             },
             "ldap_provisioner_attributes": {

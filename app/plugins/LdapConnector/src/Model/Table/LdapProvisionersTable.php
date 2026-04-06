@@ -132,17 +132,24 @@ class LdapProvisionersTable extends Table {
     $LdapSchemas = TableRegistry::getTableLocator()->get('LdapConnector.LdapSchemas');
     $Plugins = TableRegistry::getTableLocator()->get('Plugins');
 
-    // Get all active ldap_schema plugin models, e.g.
-    // ['LdapConnector.EduPersonSchema' => 'LdapConnector.EduPersonSchema', ...]
+    // These schemas are always active — they are RFC-required objectclasses
+    $alwaysActive = ['PersonSchemas', 'OrganizationalPersonSchemas', 'InetOrgPersonSchemas'];
+
+    // Get all active ldap_schema plugin models
     $availableSchemas = $Plugins->getActivePluginModels('ldap_schema');
 
     foreach ($availableSchemas as $pluginName) {
-      $humanReadable = Inflector::humanize(Inflector::underscore(StringUtilities::pluginModel($pluginName)));
-      // Each schema starts as Suspended so the admin must explicitly enable it
+      $modelName = StringUtilities::pluginModel($pluginName);
+      $humanReadable = Inflector::humanize(Inflector::underscore($modelName));
+
+      $status = in_array($modelName, $alwaysActive, true)
+        ? SuspendableStatusEnum::Active
+        : SuspendableStatusEnum::Suspended;
+
       $schemaEntity = $LdapSchemas->newEntity([
         'ldap_provisioner_id' => $entity->id,
         'plugin'              => $pluginName,
-        'status'              => SuspendableStatusEnum::Suspended,
+        'status'              => $status,
         'description'         => $humanReadable . ' for Provisioner #' . $entity->id,
       ]);
 

@@ -26,17 +26,9 @@
  */
 
 $fields = [
-//  'description',
-//  'status',
-//  'plugin' => [
-//    'labelIsTextOnly' => true
-//  ]
+  'export_user_password',
+  'export_pwd_account_locked_time',
 ];
 
-$subnav = [
-  'tabs' => ['LdapConnector.LdapSchemas', 'LdapConnector.Plugin'],
-  'action' => [
-    'LdapConnector.LdapSchemas' => ['edit'],
-    'LdapConnector.Plugin' => ['edit'],
-  ]
-];
+$subnav = 'standard';
+

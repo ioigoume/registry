@@ -28,7 +28,11 @@
 $indexColumns = [
   'description' => [
     'type' => 'link',
-    'sortable' => true
+    'sortable' => true,
+    'class' => 'cm-modal-link nospin',
+    'dataAttrs' => [
+      ['data-cm-modal-title', __d('ldap_connector', 'controller.LdapSchemas', [99])]
+    ]
   ],
   'plugin' => [
     'type' => 'echo',
@@ -53,6 +57,7 @@ $subnav = [
 // $rowActions appear as row-level menu items in the index view gear icon
 $rowActions = [
   [
+    'controller' => 'ldap_schemas',
     'action'  => 'configure',
     'label'   => __d('operation', 'configure.plugin'),
     'icon'    => 'electrical_services'

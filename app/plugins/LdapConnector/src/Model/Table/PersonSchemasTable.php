@@ -153,11 +153,25 @@ class PersonSchemasTable extends Table {
     return $attributes;
   }
 
-  public function validationDefault(Validator $validator): Validator {
+
+  /**
+   * Default validation rules.
+   *
+   * @param Validator $validator Validator instance to be modified.
+   * @return Validator Modified validator instance with additional rules.
+   * @since comanage v5.2.0
+   */
+  public function validationDefault(Validator $validator): Validator
+  {
     $validator->add('ldap_schema_id', [
       'content' => ['rule' => 'isInteger']
     ]);
     $validator->notEmptyString('ldap_schema_id');
+
+    $validator->boolean('export_user_password')
+      ->allowEmptyString('export_user_password');
+    $validator->boolean('export_pwd_account_locked_time')
+      ->allowEmptyString('export_pwd_account_locked_time');
 
     return $validator;
   }
