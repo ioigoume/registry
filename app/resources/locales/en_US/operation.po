@@ -419,3 +419,6 @@ msgstr "Connection Error"
 
 msgid "rs.test.na"
 msgstr "Connection Test NOT Supported"
+
+msgid "person.memberships"
+msgstr "My Memberships"

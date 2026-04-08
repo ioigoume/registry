@@ -41,6 +41,16 @@ class LdapProvisionersController extends StandardPluginController {
     ]
   ];
 
+  public function initialize(): void {
+    parent::initialize();
+
+    // Don't inject an automatic "index" breadcrumb for plugin configuration edit pages.
+    // We want: ... > Provisioning Targets > Configure LDAP Provisioner
+    $this->Breadcrumb->skipParents([
+      '/^\/ldap-connector\/ldap-provisioners\/(edit|view)\//'
+    ]);
+  }
+
   /**
    * Callback run prior to the request render.
    *

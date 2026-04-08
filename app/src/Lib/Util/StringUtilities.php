@@ -18,7 +18,7 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- * 
+ *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry
  * @since         COmanage Registry v5.0.0
@@ -78,7 +78,7 @@ class StringUtilities {
 
   /**
    * Determine the foreign key name to point to a Cake Class Name (eg: foo_id for Foo).
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  string $className  Class Name
    * @return string             Foreign key name
@@ -101,7 +101,7 @@ class StringUtilities {
    */
 
   public static function columnKey(
-    string $modelsName, 
+    string $modelsName,
     string $c,
     ?\DateTimeZone $tz=null,
     bool $useCustomClMdlLabel=false
@@ -194,7 +194,7 @@ class StringUtilities {
 
   /**
    * Determine the class basename of a Cake Entity.
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  Entity $entity Entity
    * @return string         Entity Class Basename
@@ -221,7 +221,7 @@ class StringUtilities {
 
   /**
    * Determine the foreign key name to point to a Cake Entity (eg: foo_id for a Foo object).
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  Entity $entity Entity
    * @return string         Foreign key name
@@ -237,7 +237,7 @@ class StringUtilities {
 
   /**
    * Determine the class basename of a Cake Entity.
-   * 
+   *
    * @since  COmanage Registry v5.2.0
    * @param  Entity $entity Entity
    * @return string         Entity Class Basename, potentially in Plugin notation (Plugin.Model)
@@ -399,7 +399,7 @@ class StringUtilities {
 
   /**
    * Determine the class name from a foreign key (eg: report_id -> Reports).
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  string $s Foreign Key name
    * @return string    Class name
@@ -482,7 +482,7 @@ class StringUtilities {
 
   /**
    * Determine the model component of a Plugin path.
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  string $s Plugin path, in Plugin.Model format.
    * @return string    Model name
@@ -506,7 +506,7 @@ class StringUtilities {
    */
   public static function foreignKeyToQualifiedModelName(string $foreignKey): string {
     $primaryLinkModelName = StringUtilities::foreignKeyToClassName($foreignKey);
-    
+
     return self::modelNameToQualifiedModelName($primaryLinkModelName);
   }
 
@@ -534,7 +534,7 @@ class StringUtilities {
 
   /**
    * Determine the plugin component of a Plugin path.
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  string $s Plugin path, in Plugin.Model format.
    * @return string    Plugin name
@@ -555,7 +555,7 @@ class StringUtilities {
   /**
    * Convert a plugin name (in Plugin.Model format) to the field name it will be found
    * in as a related model to the Pluggable Entity (ie: $entity->my_plugin).
-   * 
+   *
    * @since  COmanage Registry v5.1.0
    * @param  string $plugin   Plugin path, in Plugin.Model format
    * @return string           Plugin field name, in underscore_format
@@ -579,12 +579,12 @@ class StringUtilities {
 
   /**
    * Determine the Entity name from a Table object.
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  Table $table Cake Table object
    * @return string       Entity name (eg: Report)
    */
-  
+
   public static function tableToEntityName($table): string {
     $classPath = $table->getEntityClass();
 
@@ -593,7 +593,7 @@ class StringUtilities {
 
   /**
    * Determine the foreign key name to point to a Cake Entity (eg: foo_id for FooTable).
-   * 
+   *
    * @since  COmanage Registry v5.0.0
    * @param  Table  $table  Table
    * @return string         Foreign key name
@@ -613,7 +613,7 @@ class StringUtilities {
   // https://stackoverflow.com/questions/1374753/passing-base64-encoded-strings-in-url
   // The mapping we use is the same as the YUI library. RFC 4648 base64url is
   // another option, but strangely doesn't map the padding character (=).
-  
+
   /**
    * base64 decode a string.
    *
@@ -621,15 +621,15 @@ class StringUtilities {
    * @param  string $s String to decode
    * @return string    Decoded string
    */
-  
+
   public static function urlbase64decode(string $s): string {
     return !empty($s)
            ? base64_decode(str_replace(array(".", "_", "-"),
                                        array("+", "/", "="),
                                        $s))
            : "";
-  } 
-  
+  }
+
   /**
    * base64 encode a string.
    *
@@ -637,7 +637,7 @@ class StringUtilities {
    * @param  string $s String to encode
    * @return string    Encoded string
    */
-  
+
   public static function urlbase64encode(string $s): string {
     return !empty($s)
            ? str_replace(array("+", "/", "="),

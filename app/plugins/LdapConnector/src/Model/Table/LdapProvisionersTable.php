@@ -29,15 +29,16 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
-use App\Lib\Util\StringUtilities;
-use App\Model\Entity\ProvisioningTarget;
-use Cake\ORM\Table;
-use Cake\Utility\Inflector;
-use Cake\Validation\Validator;
 use App\Lib\Enum\ProvisioningEligibilityEnum;
 use App\Lib\Enum\ProvisioningStatusEnum;
-use Cake\ORM\TableRegistry;
 use App\Lib\Enum\SuspendableStatusEnum;
+use App\Lib\Util\StringUtilities;
+use App\Model\Entity\ProvisioningTarget;
+use Cake\Datasource\EntityInterface;
+use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
+use Cake\Utility\Inflector;
+use Cake\Validation\Validator;
 
 class LdapProvisionersTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -48,6 +49,7 @@ class LdapProvisionersTable extends Table {
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\ProvisionerTrait;
+  use \App\Lib\Traits\QueryModificationTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
 
@@ -94,6 +96,10 @@ class LdapProvisionersTable extends Table {
       ]
     ]);
 
+    $this->setViewContains(['ProvisioningTargets']);
+    $this->setEditContains(['ProvisioningTargets']);
+    $this->setIndexContains(['ProvisioningTargets']);
+
     $this->setPermissions([
       // Actions that operate over an entity (ie: require an $id)
       'entity' => [
@@ -112,6 +118,26 @@ class LdapProvisionersTable extends Table {
     // Declare supported models for provisioning
     $this->setProvisionableModels(['People', 'Groups']);
   }
+
+
+  /**
+   * Generates a display field for the given entity.
+   *
+   * This method retrieves a description from the provisioning target
+   * if available and uses it as the display field.
+   *
+   * @param EntityInterface $entity The entity being processed.
+   * @return string|null The generated display field, or null if unavailable.
+   * @since v5.3.0
+   */
+  public function generateDisplayField(EntityInterface $entity): ?string {
+    if (empty($entity->provisioning_target) || empty($entity->provisioning_target->description)) {
+      return null;
+    }
+
+    return (string)$entity->provisioning_target->description;
+  }
+
 
   /**
    * After saving a new LdapProvisioner, auto-create one LdapSchema row

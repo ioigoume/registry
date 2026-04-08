@@ -15,6 +15,16 @@ class LdapSchemasController extends StandardPluggableController {
     ]
   ];
 
+  public function initialize(): void
+  {
+    parent::initialize();
+
+    // Build breadcrumb chain from query context: ?ldap_provisioner_id=...
+    $this->Breadcrumb->configureQueryPrimaryLinks([
+      'index' => ['ldap_provisioner_id']
+    ]);
+  }
+
   /**
    * Callback run prior to the request render.
    *

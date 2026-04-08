@@ -425,7 +425,7 @@ class TabHelper extends Helper
       [$plugin, $modelName] = explode('.', $tab);
     }
 
-    $modelsTable = TableRegistry::getTableLocator()->get(Inflector::pluralize($fullModelsName));
+    $modelsTable = TableRegistry::getTableLocator()->get(StringUtilities::modelNameToQualifiedModelName($fullModelsName));
     $primary_link_list = $modelsTable->getPrimaryLinks();
     $primary_link = null;
     if(count($primary_link_list) > 1) {
