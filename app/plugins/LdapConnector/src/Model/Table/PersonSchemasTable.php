@@ -29,6 +29,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use Cake\Datasource\EntityInterface;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
@@ -38,8 +39,10 @@ class PersonSchemasTable extends Table {
   use \App\Lib\Traits\CoLinkTrait;
   use \App\Lib\Traits\HistoryTrait;
   use \App\Lib\Traits\LabeledLogTrait;
+  use \App\Lib\Traits\LayoutTrait;
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
+  use \App\Lib\Traits\QueryModificationTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
 
@@ -50,10 +53,13 @@ class PersonSchemasTable extends Table {
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');
 
-    $this->belongsTo('LdapSchemas');
+    $this->belongsTo('LdapConnector.LdapSchemas');
 
     $this->setPrimaryLink(['LdapConnector.ldap_schema_id']);
 
+    $this->setViewContains(['LdapSchemas']);
+    $this->setEditContains(['LdapSchemas']);
+    $this->setIndexContains(['LdapSchemas']);
 
     $this->setPermissions([
       'entity' => [
@@ -66,6 +72,24 @@ class PersonSchemasTable extends Table {
         'index' => ['platformAdmin', 'coAdmin']
       ]
     ]);
+  }
+
+  /**
+   * Generates a display field for the given entity.
+   *
+   * This method retrieves a description from the provisioning target
+   * if available and uses it as the display field.
+   *
+   * @param EntityInterface $entity The entity being processed.
+   * @return string|null The generated display field, or null if unavailable.
+   * @since v5.3.0
+   */
+  public function generateDisplayField(EntityInterface $entity): ?string {
+    if (empty($entity->ldap_schema) || empty($entity->ldap_schema->description)) {
+      return null;
+    }
+
+    return (string)$entity->ldap_schema->description;
   }
 
   /**

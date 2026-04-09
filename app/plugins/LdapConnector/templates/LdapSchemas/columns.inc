@@ -58,6 +58,7 @@ $subnav = [
 $rowActions = [
   [
     'controller' => 'ldap_schemas',
+    'plugin'     => 'LdapConnector',
     'action'  => 'configure',
     'label'   => __d('operation', 'configure.plugin'),
     'icon'    => 'electrical_services'

@@ -30,5 +30,10 @@ $fields = [
   'export_pwd_account_locked_time',
 ];
 
-$subnav = 'standard';
-
+$subnav = [
+  'tabs' => ['LdapConnector.LdapSchemas', 'LdapConnector.PersonSchemas'],
+  'action' => [
+    'LdapConnector.LdapSchemas' => ['edit'],
+    'LdapConnector.PersonSchemas' => ['edit'],
+  ]
+];

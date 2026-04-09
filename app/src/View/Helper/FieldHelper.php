@@ -428,7 +428,7 @@ class FieldHelper extends Helper {
                             string $fieldType = null,
                             array  $fieldSelectOptions = null,
                             string $fieldNameAlias = null,
-                            bool   $labelIsTextOnly = null): string
+                            bool $labelIsTextOnly = null): string
   {
     $fieldArgs = $fieldOptions ?? [];
     $fieldArgs['label'] = $fieldOptions['label'] ?? false;

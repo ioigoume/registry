@@ -96,9 +96,9 @@ class LdapProvisionersTable extends Table {
       ]
     ]);
 
-    $this->setViewContains(['ProvisioningTargets']);
-    $this->setEditContains(['ProvisioningTargets']);
-    $this->setIndexContains(['ProvisioningTargets']);
+    $this->setViewContains(['ProvisioningTargets', 'Servers']);
+    $this->setEditContains(['ProvisioningTargets', 'Servers']);
+    $this->setIndexContains(['ProvisioningTargets', 'Servers']);
 
     $this->setPermissions([
       // Actions that operate over an entity (ie: require an $id)

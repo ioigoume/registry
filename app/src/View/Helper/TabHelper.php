@@ -78,6 +78,9 @@ class TabHelper extends Helper
     if(str_ends_with($tab, '.Plugin')) {
       // This is always the second tab of the plugin and it is configuration
       $controller = $curController;
+      $controllerQualifiedName = StringUtilities::modelNameToQualifiedModelName($controller);
+      $plugin = StringUtilities::pluginPlugin($controllerQualifiedName);
+      $plugin = !empty($plugin) ? $plugin : null;
       $action = 'configure';
     } else if (str_ends_with($tab, '.Hierarchy')) {
       $modelName = $this->retrievePluginName($tab, (int)$curId);
@@ -236,7 +239,7 @@ class TabHelper extends Helper
       // Always mark active the parent Tab
       !$isNested && $parentModelForNested !== null && $tab === $parentModelForNested && in_array($fullModelName, $nestings),
       // Match Configuration and Hierarchy tabs
-      isset($plugin) && str_contains($tab, '.Plugin') && $curAction === 'edit',
+      isset($plugin) && str_contains($tab, '.Plugin') && $curAction === 'configure',
       isset($plugin) && str_contains($tab, '.Hierarchy') && $curAction === 'index',
       // Matches the action tab links, e.g. FileSource/search
       $tab === "{$curController}@action.{$curAction}" => 'nav-link active',
@@ -547,14 +550,37 @@ class TabHelper extends Helper
   {
     // Get the name of the Core Model
     $coreModel = substr($tab, 0, strrpos($tab, '.'));
-    $ModelTable = TableRegistry::getTableLocator()->get($coreModel);
-    $response = $ModelTable
-      ->find()
-      ->select(['plugin'])
-      ->where(['id' => $curId])
-      ->first();
 
-    return $response?->plugin;
+    // Ensure we resolve plugin tables correctly
+    $qualifiedCoreModel = StringUtilities::modelNameToQualifiedModelName($coreModel);
+    $ModelTable = TableRegistry::getTableLocator()->get($qualifiedCoreModel);
+
+    // If this table actually has a "plugin" column, fetch the plugin model path from the record.
+    // Example (pluggable wrapper tables):
+    //   ProvisioningTargets.plugin = "LdapConnector.LdapProvisioners"
+    if ($ModelTable->getSchema()->hasColumn('plugin')) {
+      $response = $ModelTable
+        ->find()
+        ->select(['plugin'])
+        ->where(['id' => $curId])
+        ->first();
+
+      return (string)($response?->plugin ?? '');
+    }
+
+    // Otherwise, this isn't a pluggable wrapper record (no plugin column).
+    // Fall back to the table's registry alias, which is already in Plugin.Model form
+    // for plugin tables.
+    //
+    // Example:
+    //   Table registry alias: "LdapConnector.PersonSchemas"
+    // This avoids querying a non-existent "plugin" column (eg person_schemas.plugin).
+    if (method_exists($ModelTable, 'getRegistryAlias')) {
+      return (string)$ModelTable->getRegistryAlias();
+    }
+
+    // Last resort: return the qualified name we used to locate the table.
+    return (string)$qualifiedCoreModel;
   }
 
   /**

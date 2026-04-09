@@ -322,6 +322,10 @@ if(!empty($subnav) && file_exists(ROOT . DS . 'templates' . DS . 'Standard/subna
                 ];
               }
 
+              if (!empty($a['plugin'])) {
+                $actionUrl['plugin'] = $a['plugin'];
+              }
+
               if(!empty($a['query'])) {
                 $fn = $a['query'];
 
