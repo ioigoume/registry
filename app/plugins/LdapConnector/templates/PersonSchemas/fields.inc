@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry Servers Fields
+ * COmanage Registry Person Schemas Fields
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -21,13 +21,22 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry
- * @since         COmanage Registry v5.0.0
+ * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
 $fields = [
-  'export_user_password',
-  'export_pwd_account_locked_time',
+  'SUBTITLE' => ['subtitle' => __d('ldap_connector', 'schema.attributes')],
+  'HTML' => [
+    'html' => [
+      'element' => 'LdapConnector.schemaAttributes',
+      'params' => [
+        'objectclass' => 'person',
+        'attributes'  => $vv_obj->ldap_schema->ldap_schema_attributes ?? [],
+        'fieldPrefix' => 'LdapSchemaAttributes'
+      ]
+    ]
+  ]
 ];
 
 $subnav = [

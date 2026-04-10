@@ -45,3 +45,6 @@ msgstr "Record updated"
 
 msgid "result.resync.ok"
 msgstr "Data Synced"
+
+msgid "schema.attributes"
+msgstr "Schema Attributes"

@@ -1,0 +1,95 @@
+<?php
+/**
+ * COmanage Registry Schema Attribute Export Trait
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry-plugins
+ * @since         COmanage Registry v5.2.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types=1);
+
+namespace LdapConnector\Lib\Traits;
+
+use Cake\ORM\TableRegistry;
+
+trait SchemaAttributeExportTrait
+{
+  /**
+   * Save posted export flags for LdapSchemaAttributes belonging to the schema plugin row.
+   *
+   * @param string $id Schema plugin row ID (eg PersonSchemas.id)
+   * @param string $fieldPrefix Request key containing attribute array (default: 'LdapSchemaAttributes')
+   * @return void
+   */
+  protected function persistSchemaAttributeExports(string $id, string $fieldPrefix = 'LdapSchemaAttributes'): void
+  {
+    $posted = (array)$this->request->getData($fieldPrefix);
+    if (empty($posted)) {
+      return;
+    }
+
+    $table = $this->getCurrentTable();
+
+    // Needs to exist on the schema table (provided by your LdapObjectClassSchemaTrait)
+    $oc = $table->ldapObjectClass();
+
+    $schemaRow = $table->findById($id)->firstOrFail();
+
+    $LdapSchemaAttributes = TableRegistry::getTableLocator()->get('LdapConnector.LdapSchemaAttributes');
+
+    foreach ($posted as $row) {
+      $attrId = isset($row['id']) ? (int)$row['id'] : 0;
+      if ($attrId <= 0) {
+        continue;
+      }
+
+      $attr = $LdapSchemaAttributes->find()
+        ->where([
+          'LdapSchemaAttributes.id' => $attrId,
+          'LdapSchemaAttributes.ldap_schema_id' => (int)$schemaRow->ldap_schema_id,
+          'LdapSchemaAttributes.objectclass' => $oc,
+        ])
+        ->first();
+
+      if (!$attr) {
+        continue;
+      }
+
+      $export = !empty($row['export']) ? 1 : 0;
+
+      // Enforce "required" always exported (server-side)
+      if (!empty($attr->required)) {
+        $export = 1;
+      }
+
+      if ((int)$attr->export !== (int)$export) {
+        $attr->export = (bool)$export;
+
+        // Make this tolerant: you only want to persist the toggle
+        $LdapSchemaAttributes->saveOrFail($attr, [
+          'validate' => true,
+          'checkRules' => true,
+        ]);
+      }
+    }
+  }
+}

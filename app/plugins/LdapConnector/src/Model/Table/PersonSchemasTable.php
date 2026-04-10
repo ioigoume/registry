@@ -30,6 +30,7 @@ declare(strict_types=1);
 namespace LdapConnector\Model\Table;
 
 use Cake\Datasource\EntityInterface;
+use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
 
@@ -45,7 +46,19 @@ class PersonSchemasTable extends Table {
   use \App\Lib\Traits\QueryModificationTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
+  use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
 
+  /**
+   * Perform Cake model initialization.
+   *
+   * Sets behaviors, associations, primary link, default contains (including filtered attributes),
+   * and permissions for Person schema.
+   *
+   * @param array $config Table configuration options passed to the constructor.
+   * @return void
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
+   */
   public function initialize(array $config): void {
     parent::initialize($config);
 
@@ -54,11 +67,19 @@ class PersonSchemasTable extends Table {
     $this->addBehavior('Timestamp');
 
     $this->belongsTo('LdapConnector.LdapSchemas');
+    $this->hasMany('LdapConnector.LdapSchemaAttributes', [
+      'foreignKey'  => 'ldap_schema_id',
+      'bindingKey'  => 'ldap_schema_id',
+      'propertyName'=> 'ldap_schema_attributes',
+      'conditions'  => ['LdapSchemaAttributes.objectclass' => 'person'],
+      'dependent'   => false,
+    ]);
 
     $this->setPrimaryLink(['LdapConnector.ldap_schema_id']);
 
-    $this->setViewContains(['LdapSchemas']);
-    $this->setEditContains(['LdapSchemas']);
+    // Dynamically load only the attributes relevant to this schema's objectclass
+    $this->setViewContains($this->ldapSchemaAttributesContain());
+    $this->setEditContains($this->ldapSchemaAttributesContain());
     $this->setIndexContains(['LdapSchemas']);
 
     $this->setPermissions([
@@ -93,9 +114,11 @@ class PersonSchemasTable extends Table {
   }
 
   /**
-   * Define the LDAP Schema attributes for Person
+   * Define the LDAP Schema attributes for Person.
    *
    * @return array Array of supported attributes
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
    */
   public function getAttributes(): array {
     return [
@@ -128,9 +151,11 @@ class PersonSchemasTable extends Table {
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * @param array $configuredAttributes Attributes configured for this target
-   * @param array $provisioningData Full set of data passed to provision()
+   * @param array $configuredAttributes Attributes configured for this target.
+   * @param array $provisioningData Full set of data passed to provision().
    * @return array Assembled attributes
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
    */
   public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
     $attributes = [];
@@ -183,7 +208,8 @@ class PersonSchemasTable extends Table {
    *
    * @param Validator $validator Validator instance to be modified.
    * @return Validator Modified validator instance with additional rules.
-   * @since comanage v5.2.0
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
    */
   public function validationDefault(Validator $validator): Validator
   {
@@ -192,11 +218,53 @@ class PersonSchemasTable extends Table {
     ]);
     $validator->notEmptyString('ldap_schema_id');
 
-    $validator->boolean('export_user_password')
-      ->allowEmptyString('export_user_password');
-    $validator->boolean('export_pwd_account_locked_time')
-      ->allowEmptyString('export_pwd_account_locked_time');
+    $validator->add('ldap_schema_id', 'uniquePerSchemaRevisionParent', [
+      'rule' => [
+        'validateUnique',
+        ['scope' => ['ldap_schema_id', 'revision', 'person_schema_id']]
+      ],
+      'provider' => 'table',
+      'message' => 'Duplicate Person Schema definition for this LDAP Schema'
+    ]);
 
     return $validator;
+  }
+
+  
+  /**
+   * Build application integrity rules.
+   *
+   * Ensures that there are no duplicate Person Schema definitions for a given LDAP Schema,
+   * revision, and parent schema.
+   *
+   * @param RulesChecker $rules Rules checker to be modified.
+   * @return RulesChecker Modified rules checker with additional integrity rules.
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
+   */
+  public function buildRules(RulesChecker $rules): RulesChecker
+  {
+    $rules->add(
+      $rules->isUnique(
+        ['ldap_schema_id', 'revision', 'person_schema_id'],
+        'Duplicate Person Schema definition for this LDAP Schema'
+      ),
+      'uniquePersonSchemaPerSchemaRevisionParent',
+      ['errorField' => 'ldap_schema_id']
+    );
+
+    return $rules;
+  }
+
+  /**
+   * The LDAP objectclass this schema model manages.
+   *
+   * @return string Objectclass name managed by this schema.
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
+   */
+  public function ldapObjectClass(): string
+  {
+    return 'person';
   }
 }

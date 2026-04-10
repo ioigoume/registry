@@ -49,10 +49,10 @@ class LdapSchemasTable extends Table {
     $this->setTableType(\App\Lib\Enum\TableTypeEnum::Configuration);
 
     $this->belongsTo('LdapConnector.LdapProvisioners');
-//    $this->hasMany('LdapProvisionerAttributes')
-//      ->setDependent(true)
-//      ->setForeignKey('ldap_schema_id')
-//      ->setCascadeCallbacks(true);
+    $this->hasMany('LdapConnector.LdapSchemaAttributes')
+      ->setDependent(true)
+      ->setForeignKey('ldap_schema_id')
+      ->setCascadeCallbacks(true);
 
     $this->setPrimaryLink(['LdapConnector.ldap_provisioner_id']);
     $this->setRequiresCO(true);
@@ -87,7 +87,8 @@ class LdapSchemasTable extends Table {
   }
 
   /**
-   * After saving a new LdapSchema, auto-create the corresponding schema plugin row.
+   * After saving a new LdapSchema, auto-create the corresponding schema plugin row
+   * AND initialize ldap_schema_attributes from the plugin's getAttributes() definition.
    *
    * @param \Cake\Event\EventInterface $event Event
    * @param \Cake\Datasource\EntityInterface $entity Entity
@@ -95,7 +96,11 @@ class LdapSchemasTable extends Table {
    * @return bool
    * @since COmanage Registry v5.2.0
    */
-  public function localAfterSave(\Cake\Event\EventInterface $event, \Cake\Datasource\EntityInterface $entity, \ArrayObject $options): bool {
+  public function localAfterSave(
+    \Cake\Event\EventInterface $event,
+    \Cake\Datasource\EntityInterface $entity,
+    \ArrayObject $options
+  ): bool {
     if (!$entity->isNew() || empty($entity->plugin)) {
       return true;
     }
@@ -107,7 +112,42 @@ class LdapSchemasTable extends Table {
       'ldap_schema_id' => $entity->id,
     ]);
 
-    $schemaTable->save($schemaRow, ['validate' => false, 'checkRules' => false]);
+    $schemaTable->saveOrFail($schemaRow, ['validate' => false, 'checkRules' => false]);
+
+    // Initialize attribute configuration rows
+    $LdapSchemaAttributes = TableRegistry::getTableLocator()->get('LdapConnector.LdapSchemaAttributes');
+
+    // getAttributes() is a convention for ldap_schema plugin models
+    if (method_exists($schemaTable, 'getAttributes')) {
+      /** @var array $defs */
+      $defs = (array)$schemaTable->getAttributes();
+
+      $ordr = 1;
+
+      foreach ($defs as $objectClass => $ocCfg) {
+        $attrs = (array)($ocCfg['attributes'] ?? []);
+
+        foreach ($attrs as $attrName => $attrCfg) {
+          $required = !empty($attrCfg['required']);
+          $multiple = !empty($attrCfg['multiple']);
+
+          // Only required attributes are exported by default
+          $export = $required;
+
+          $attrRow = $LdapSchemaAttributes->newEntity([
+            'ldap_schema_id' => $entity->id,
+            'objectclass'    => (string)$objectClass,
+            'attribute'      => (string)$attrName,
+            'required'       => $required,
+            'multiple'       => $multiple,
+            'export'         => $export,
+            'ordr'           => $ordr++,
+          ]);
+
+          $LdapSchemaAttributes->saveOrFail($attrRow, ['validate' => false, 'checkRules' => false]);
+        }
+      }
+    }
 
     return true;
   }

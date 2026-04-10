@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.3.0
+ * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -34,6 +34,7 @@ use Cake\Event\EventInterface;
 use Cake\Http\Response;
 
 class PersonSchemasController extends StandardPluginController {
+  use \LdapConnector\Lib\Traits\SchemaAttributeExportTrait;
 
   protected array $paginate = [
     'order' => [
@@ -42,10 +43,32 @@ class PersonSchemasController extends StandardPluginController {
   ];
 
   /**
+   * Edit a Person Schema.
+   *
+   * Updates schema attributes for the specified Person Schema ID.
+   *
+   * @param string $id The ID of the Person Schema to edit.
+   * @return Response|null The response object rendered by the parent class.
+   * @throws \Throwable If an error occurs during persistence of attribute exports.
+   * @since  COmanage Registry v5.2.0
+   */
+  public function edit(string $id) {
+    $response = parent::edit($id);
+
+    if ($this->request->is(['post', 'put'])) {
+      $this->persistSchemaAttributeExports($id, 'LdapSchemaAttributes');
+    }
+
+    return $response;
+  }
+
+  /**
    * Callback run prior to the request render.
    *
    * @param EventInterface $event Cake Event
    * @return Response|void|null
+   * @throws \Throwable
+   * @since  COmanage Registry v5.2.0
    */
   public function beforeRender(EventInterface $event) {
     $link = $this->getPrimaryLink(true);
