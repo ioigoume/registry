@@ -60,3 +60,34 @@ msgstr "Telephone Number Type"
 
 msgid "field.LdapConnector.facsimileTelephoneNumber_type_id"
 msgstr "Facsimile Telephone Number Type"
+
+msgid "field.LdapConnector.person.cn"
+msgstr "Canonical Name"
+
+msgid "field.LdapConnector.person.sn"
+msgstr "Surname"
+
+msgid "field.LdapConnector.organizationalPerson.title"
+msgstr "Title"
+
+msgid "field.LdapConnector.organizationalPerson.ou"
+msgstr "Organizational Unit"
+
+msgid "field.LdapConnector.organizationalPerson.telephoneNumber"
+msgstr "Telephone Number"
+
+msgid "field.LdapConnector.organizationalPerson.facsimileTelephoneNumber"
+msgstr "Facsimile Telephone Number"
+
+msgid "field.LdapConnector.organizationalPerson.street"
+msgstr "Street"
+
+msgid "field.LdapConnector.organizationalPerson.l"
+msgstr "Locality"
+
+msgid "field.LdapConnector.organizationalPerson.st"
+msgstr "State"
+
+msgid "field.LdapConnector.organizationalPerson.postalCode"
+msgstr "Postal Code"
+
