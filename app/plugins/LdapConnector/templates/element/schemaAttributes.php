@@ -24,6 +24,30 @@
  * @since         COmanage Registry v5.2.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  *
+ *  Renders a dynamic list of LDAP schema attributes (checkboxes and optional type selectors),
+ *  including support for "groupings" (eg Address) that render multiple related attributes
+ *  under a single form row.
+ *
+ *  Why this element does NOT reuse the core /app/templates/element/form/* elements:
+ *  ---------------------------------------------------------------------------
+ *  The core form elements are designed to be driven by App\View\Helper\FieldHelper,
+ *  which relies on the standard add/edit/view pipeline:
+ *  - stable, model-backed field names (eg "open", "status", "name")
+ *  - required/field type metadata precomputed into view vars (vv_required_fields, vv_field_types)
+ *  - vv_obj (entity), vv_action (action), and editability rules to calculate readonly/disabled
+ *
+ *  This LDAP attribute UI is different:
+ *  - The rendered controls are dynamic and indexed (eg LdapSchemaAttributes[4][export]),
+ *    not a single stable entity property.
+ *  - "required" and label semantics are LDAP-schema driven (per attribute/objectclass),
+ *    not strictly derived from the Cake model schema/validation in the way FieldHelper expects.
+ *  - Grouped rendering requires nesting multiple controls inside one list row (subfields),
+ *    which does not map 1:1 to FieldHelper's expectation of a single control per "field row".
+ *
+ *  For consistent look-and-feel, this element mirrors the same structural markup conventions
+ *  used by core forms (<ul class="fields form-list">, <li> rows, .field/.field-name/.field-info),
+ *  but renders the dynamic controls via plugin-local elements.
+ *
  * Expects:
  * - $attributes               array of LdapSchemaAttribute entities (or arrays)
  * - $objectclass              string objectclass name (eg: 'person')
