@@ -34,11 +34,13 @@ use Cake\ORM\TableRegistry;
 trait SchemaAttributeExportTrait
 {
   /**
-   * Save posted export flags for LdapSchemaAttributes belonging to the schema plugin row.
+   * Save posted export flags (and optional type_id / use_org_value) for LdapSchemaAttributes
+   * belonging to the schema plugin row.
    *
    * @param string $id Schema plugin row ID (eg PersonSchemas.id)
    * @param string $fieldPrefix Request key containing attribute array (default: 'LdapSchemaAttributes')
    * @return void
+   * @throws \Throwable
    */
   protected function persistSchemaAttributeExports(string $id, string $fieldPrefix = 'LdapSchemaAttributes'): void
   {
@@ -49,7 +51,7 @@ trait SchemaAttributeExportTrait
 
     $table = $this->getCurrentTable();
 
-    // Needs to exist on the schema table (provided by your LdapObjectClassSchemaTrait)
+    // Needs to exist on the schema table (provided by LdapObjectClassSchemaTrait)
     $oc = $table->ldapObjectClass();
 
     $schemaRow = $table->findById($id)->firstOrFail();
@@ -74,6 +76,7 @@ trait SchemaAttributeExportTrait
         continue;
       }
 
+      // --- export ---
       $export = !empty($row['export']) ? 1 : 0;
 
       // Enforce "required" always exported (server-side)
@@ -81,10 +84,43 @@ trait SchemaAttributeExportTrait
         $export = 1;
       }
 
+      $dirty = false;
+
       if ((int)$attr->export !== (int)$export) {
         $attr->export = (bool)$export;
+        $dirty = true;
+      }
 
-        // Make this tolerant: you only want to persist the toggle
+      // --- type_id (nullable; empty => "All Types") ---
+      if (array_key_exists('type_id', $row)) {
+        $postedTypeId = $row['type_id'];
+
+        if ($postedTypeId === '' || $postedTypeId === null) {
+          $postedTypeId = null;
+        } else {
+          $postedTypeId = (int)$postedTypeId;
+          if ($postedTypeId <= 0) {
+            $postedTypeId = null;
+          }
+        }
+
+        if (($attr->type_id ?? null) !== $postedTypeId) {
+          $attr->type_id = $postedTypeId;
+          $dirty = true;
+        }
+      }
+
+      // --- use_org_value (nullable/optional; default false) ---
+      if (array_key_exists('use_org_value', $row)) {
+        $postedUseOrg = !empty($row['use_org_value']) ? 1 : 0;
+
+        if ((int)($attr->use_org_value ?? 0) !== (int)$postedUseOrg) {
+          $attr->use_org_value = (bool)$postedUseOrg;
+          $dirty = true;
+        }
+      }
+
+      if ($dirty) {
         $LdapSchemaAttributes->saveOrFail($attr, [
           'validate' => true,
           'checkRules' => true,

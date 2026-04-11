@@ -48,3 +48,15 @@ msgstr "Data Synced"
 
 msgid "schema.attributes"
 msgstr "Schema Attributes"
+
+msgid "types.all"
+msgstr "All Types"
+
+msgid "field.LdapConnector.address_type_id"
+msgstr "Address Type"
+
+msgid "field.LdapConnector.telephoneNumber_type_id"
+msgstr "Telephone Number Type"
+
+msgid "field.LdapConnector.facsimileTelephoneNumber_type_id"
+msgstr "Facsimile Telephone Number Type"

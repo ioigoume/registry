@@ -66,13 +66,14 @@ class LdapSchemaAttributesTable extends Table
     $this->addBehavior('Timestamp');
 
     $this->belongsTo('LdapConnector.LdapSchemas');
+    $this->belongsTo('Types');
 
     // Attribute rows are always scoped to an LdapSchema instance
     $this->setPrimaryLink(['LdapConnector.ldap_schema_id']);
 
-    $this->setViewContains(['LdapSchemas']);
-    $this->setEditContains(['LdapSchemas']);
-    $this->setIndexContains(['LdapSchemas']);
+    $this->setViewContains(['LdapSchemas', 'Types']);
+    $this->setEditContains(['LdapSchemas', 'Types']);
+    $this->setIndexContains(['LdapSchemas', 'Types']);
 
     $this->setPermissions([
       'entity' => [
@@ -122,9 +123,10 @@ class LdapSchemaAttributesTable extends Table
     $validator->integer('ordr')
       ->allowEmptyString('ordr');
 
-    $validator->scalar('type')
-      ->maxLength('type', 128)
-      ->allowEmptyString('type');
+    $validator->add('type_id', [
+      'content' => ['rule' => 'isInteger'],
+    ]);
+    $validator->allowEmptyString('type_id');
 
     $validator->boolean('use_org_value')
       ->allowEmptyString('use_org_value');

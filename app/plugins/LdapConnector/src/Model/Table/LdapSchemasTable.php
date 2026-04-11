@@ -68,6 +68,14 @@ class LdapSchemasTable extends Table {
       'statuses' => [
         'type'  => 'enum',
         'class' => 'SuspendableStatusEnum'
+      ],
+      'telephoneNumbersTypes' => [
+        'type' => 'type',
+        'attribute' => 'TelephoneNumbers.type'
+      ],
+      'addressesTypes' => [
+        'type' => 'type',
+        'attribute' => 'Addresses.type'
       ]
     ]);
 
@@ -105,51 +113,146 @@ class LdapSchemasTable extends Table {
       return true;
     }
 
-    // Derive the Table alias from the plugin string, e.g. LdapConnector.PersonSchemas
-    $schemaTable = TableRegistry::getTableLocator()->get($entity->plugin);
+    $schemaTable = $this->getSchemaPluginTable((string)$entity->plugin);
+    $this->createSchemaPluginRow($schemaTable, (int)$entity->id);
 
-    $schemaRow = $schemaTable->newEntity([
-      'ldap_schema_id' => $entity->id,
-    ]);
+    $defs = $this->getSchemaPluginAttributeDefinitions($schemaTable);
+    if (empty($defs)) {
+      return true;
+    }
 
-    $schemaTable->saveOrFail($schemaRow, ['validate' => false, 'checkRules' => false]);
-
-    // Initialize attribute configuration rows
     $LdapSchemaAttributes = TableRegistry::getTableLocator()->get('LdapConnector.LdapSchemaAttributes');
 
-    // getAttributes() is a convention for ldap_schema plugin models
-    if (method_exists($schemaTable, 'getAttributes')) {
-      /** @var array $defs */
-      $defs = (array)$schemaTable->getAttributes();
+    $ordr = 1;
 
-      $ordr = 1;
+    foreach ($defs as $objectClass => $ocCfg) {
+      $groupingDefaults = $this->buildGroupingDefaultTypeIds((array)$ocCfg);
 
-      foreach ($defs as $objectClass => $ocCfg) {
-        $attrs = (array)($ocCfg['attributes'] ?? []);
+      $attrs = (array)($ocCfg['attributes'] ?? []);
+      foreach ($attrs as $attrName => $attrCfg) {
+        $required = !empty($attrCfg['required']);
+        $multiple = !empty($attrCfg['multiple']);
 
-        foreach ($attrs as $attrName => $attrCfg) {
-          $required = !empty($attrCfg['required']);
-          $multiple = !empty($attrCfg['multiple']);
-
+        $attrRow = $LdapSchemaAttributes->newEntity([
+          'ldap_schema_id' => (int)$entity->id,
+          'objectclass'    => (string)$objectClass,
+          'attribute'      => (string)$attrName,
+          'required'       => $required,
+          'multiple'       => $multiple,
           // Only required attributes are exported by default
-          $export = $required;
+          'export'         => $required,
+          'ordr'           => $ordr++,
+          'type_id'        => $this->resolveInitialAttributeTypeId((array)$attrCfg, $groupingDefaults),
+          'use_org_value'  => !empty($attrCfg['use_org_value']),
+        ]);
 
-          $attrRow = $LdapSchemaAttributes->newEntity([
-            'ldap_schema_id' => $entity->id,
-            'objectclass'    => (string)$objectClass,
-            'attribute'      => (string)$attrName,
-            'required'       => $required,
-            'multiple'       => $multiple,
-            'export'         => $export,
-            'ordr'           => $ordr++,
-          ]);
-
-          $LdapSchemaAttributes->saveOrFail($attrRow, ['validate' => false, 'checkRules' => false]);
-        }
+        $LdapSchemaAttributes->saveOrFail($attrRow, ['validate' => false, 'checkRules' => false]);
       }
     }
 
     return true;
+  }
+
+  /**
+   * Get the schema plugin table instance from the configured plugin model string.
+   *
+   * @param string $pluginModel Eg "LdapConnector.PersonSchemas"
+   * @return \Cake\ORM\Table
+   * @since COmanage Registry v5.2.0
+   */
+  protected function getSchemaPluginTable(string $pluginModel): \Cake\ORM\Table
+  {
+    return TableRegistry::getTableLocator()->get($pluginModel);
+  }
+
+  /**
+   * Create the schema plugin row (eg PersonSchemas row) pointing at this ldap_schema_id.
+   *
+   * @param \Cake\ORM\Table $schemaTable Schema plugin table
+   * @param int $ldapSchemaId LdapSchemas.id
+   * @return void
+   * @throws \Throwable
+   * @since COmanage Registry v5.2.0
+   */
+  protected function createSchemaPluginRow(\Cake\ORM\Table $schemaTable, int $ldapSchemaId): void
+  {
+    $schemaRow = $schemaTable->newEntity([
+      'ldap_schema_id' => $ldapSchemaId,
+    ]);
+
+    $schemaTable->saveOrFail($schemaRow, ['validate' => false, 'checkRules' => false]);
+  }
+
+  /**
+   * Fetch the schema plugin's attribute definitions.
+   *
+   * Convention: schema plugin table implements getAttributes(): array
+   *
+   * @param \Cake\ORM\Table $schemaTable Schema plugin table
+   * @return array<string, mixed> Objectclass keyed definitions
+   * @since COmanage Registry v5.2.0
+   */
+  protected function getSchemaPluginAttributeDefinitions(\Cake\ORM\Table $schemaTable): array
+  {
+    if (!method_exists($schemaTable, 'getAttributes')) {
+      return [];
+    }
+
+    /** @var array<string, mixed> $defs */
+    $defs = (array)$schemaTable->getAttributes();
+
+    return $defs;
+  }
+
+  /**
+   * Build groupingKey => default type_id for a schema objectclass definition.
+   *
+   * @param array<string, mixed> $ocCfg Objectclass definition
+   * @return array<string, int> Eg ['address' => 123]
+   * @since COmanage Registry v5.3.0
+   */
+  protected function buildGroupingDefaultTypeIds(array $ocCfg): array
+  {
+    $ret = [];
+
+    $groupings = (array)($ocCfg['groupings'] ?? []);
+    foreach ($groupings as $gkey => $gcfg) {
+      if (!empty($gcfg['default_type_id'])) {
+        $ret[(string)$gkey] = (int)$gcfg['default_type_id'];
+      }
+    }
+
+    return $ret;
+  }
+
+  /**
+   * Resolve initial value for LdapSchemaAttributes.type_id.
+   *
+   * Priority:
+   *  (1) attribute-level default_type_id
+   *  (2) grouping-level default_type_id (if attribute declares grouping)
+   *  (3) null ("All Types")
+   *
+   * @param array<string, mixed> $attrCfg Attribute definition
+   * @param array<string, int> $groupingDefaults Grouping defaults (type_id)
+   * @return int|null type_id or null
+   * @since COmanage Registry v5.3.0
+   */
+  protected function resolveInitialAttributeTypeId(array $attrCfg, array $groupingDefaults): ?int
+  {
+    if (!empty($attrCfg['default_type_id'])) {
+      return (int)$attrCfg['default_type_id'];
+    }
+
+    if (!empty($attrCfg['grouping'])) {
+      $gkey = (string)$attrCfg['grouping'];
+
+      if (!empty($groupingDefaults[$gkey])) {
+        return (int)$groupingDefaults[$gkey];
+      }
+    }
+
+    return null;
   }
 
   /**

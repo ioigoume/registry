@@ -76,10 +76,10 @@ class GroupMembersController extends StandardController {
 
     // If we're in a Person context (index filtered by ?person_id=...), override the page title.
     if (
-      in_array($this->getRequest()->getParam('action'), ['index'], true)
+      $this->getRequest()->getParam('action') === 'index'
       && $this->getRequest()->getQuery('person_id') !== null
     ) {
-      $this->set('vv_title', __d('operation', 'person.memberships'));
+      $this->set('vv_title', __d('menu', 'co.groups.memberships'));
 
       // Ensure the breadcrumb leaf is plain text (no extra title-links).
       $this->set('vv_bc_title_links', []);

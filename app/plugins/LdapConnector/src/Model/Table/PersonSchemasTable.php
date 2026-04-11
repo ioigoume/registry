@@ -230,7 +230,7 @@ class PersonSchemasTable extends Table {
     return $validator;
   }
 
-  
+
   /**
    * Build application integrity rules.
    *

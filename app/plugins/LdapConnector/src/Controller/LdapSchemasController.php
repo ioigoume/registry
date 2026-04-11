@@ -81,4 +81,57 @@ class LdapSchemasController extends StandardPluggableController {
 
     return parent::beforeRender($event);
   }
+
+  /**
+   * Calculate the CO ID for the current request context.
+   *
+   * For /ldap-connector/ldap-schemas/configure/:id, derive CO via:
+   * LdapSchemas(id) -> LdapProvisioners -> ProvisioningTargets -> co_id
+   *
+   * @return int|null CO ID if it can be determined, else null
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
+  public function calculateRequestedCOID(): ?int
+  {
+    $action = (string)$this->request->getParam('action');
+
+    // We only implement what we need right now. Other actions can fall back to default behavior.
+    if ($action !== 'configure') {
+      return null;
+    }
+
+    $passed = (array)$this->request->getParam('pass');
+    $ldapSchemaId = !empty($passed[0]) ? (int)$passed[0] : null;
+
+    if (empty($ldapSchemaId)) {
+      return null;
+    }
+
+    // LdapSchemas belongsTo LdapProvisioners; LdapProvisioners belongsTo ProvisioningTargets
+    $ldapSchema = $this->LdapSchemas->get($ldapSchemaId, contain: [
+      'LdapProvisioners' => [
+        'ProvisioningTargets'
+      ]
+    ]);
+
+    if (!empty($ldapSchema->ldap_provisioner)
+      && !empty($ldapSchema->ldap_provisioner->provisioning_target)
+      && !empty($ldapSchema->ldap_provisioner->provisioning_target->co_id)) {
+      return (int)$ldapSchema->ldap_provisioner->provisioning_target->co_id;
+    }
+
+    // Fallback: if contain didn’t hydrate for some reason but FK is present
+    if (!empty($ldapSchema->ldap_provisioner_id)) {
+      $prov = $this->LdapSchemas->LdapProvisioners->get((int)$ldapSchema->ldap_provisioner_id, contain: [
+        'ProvisioningTargets'
+      ]);
+
+      if (!empty($prov->provisioning_target) && !empty($prov->provisioning_target->co_id)) {
+        return (int)$prov->provisioning_target->co_id;
+      }
+    }
+
+    return null;
+  }
 }

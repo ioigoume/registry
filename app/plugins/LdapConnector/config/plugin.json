@@ -4,7 +4,8 @@
             "LdapProvisioners"
         ],
         "ldap_schema": [
-            "PersonSchemas"
+            "PersonSchemas",
+            "OrganizationalPersonSchemas"
         ]
     },
     "schema": {
@@ -53,7 +54,7 @@
 
                     "ordr": {},
 
-                    "type": { "type": "string", "size": 128 },
+                    "type_id": { "notnull": false, "comment": "Skeletal row needs to be created without type" },
                     "use_org_value": { "type": "boolean" }
                 },
 
@@ -86,6 +87,28 @@
                     "person_schemas_i1": {
                         "unique": true,
                         "columns": [ "ldap_schema_id", "revision", "person_schema_id" ]
+                    }
+                }
+            },
+            "organizational_person_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "ldap_schemas", "column": "id" }
+                    }
+                },
+
+                "changelog": true,
+
+                "indexes": {
+                    "organizational_person_schemas_i1": {
+                        "columns": [ "ldap_schema_id" ]
+                    },
+
+                    "organizational_person_schemas_i2": {
+                        "unique": true,
+                        "columns": [ "ldap_schema_id", "revision", "organizational_person_schema_id" ]
                     }
                 }
             }
