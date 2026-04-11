@@ -40,6 +40,8 @@
 
 declare(strict_types=1);
 
+$this->Html->css('/ldap-connector/css/ldap-connector.css', ['block' => true]);
+
 $attributes  = $attributes ?? [];
 $objectclass = $objectclass ?? '';
 $fieldPrefix = $fieldPrefix ?? 'LdapSchemaAttributes';
