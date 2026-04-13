@@ -5,7 +5,8 @@
         ],
         "ldap_schema": [
             "PersonSchemas",
-            "OrganizationalPersonSchemas"
+            "OrganizationalPersonSchemas",
+            "PosixGroupSchemas"
         ]
     },
     "schema": {
@@ -109,6 +110,22 @@
                     "organizational_person_schemas_i2": {
                         "unique": true,
                         "columns": [ "ldap_schema_id", "revision", "organizational_person_schema_id" ]
+                    }
+                }
+            },
+            "posix_group_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "ldap_schemas", "column": "id" }
+                    }
+                },
+                "changelog": true,
+                "indexes": {
+                    "posix_group_schemas_i1": {
+                        "unique": true,
+                        "columns": [ "ldap_schema_id", "revision", "posix_group_schema_id" ]
                     }
                 }
             }

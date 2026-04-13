@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry LDAPProvisioner Links
+ * COmanage Registry LDAP Provisioner Links
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.

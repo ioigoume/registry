@@ -61,6 +61,10 @@ $rowActions = [
     'plugin'     => 'LdapConnector',
     'action'  => 'configure',
     'label'   => __d('operation', 'configure.plugin'),
-    'icon'    => 'electrical_services'
+    'icon'    => 'electrical_services',
+    'class' => 'cm-modal-link nospin',
+    'dataAttrs' => [
+      ['data-cm-modal-title', __d('ldap_connector', 'controller.LdapSchemas', [99])]
+    ]
   ],
 ];
