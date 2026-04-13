@@ -7,7 +7,8 @@
             "PersonSchemas",
             "OrganizationalPersonSchemas",
             "PosixGroupSchemas",
-            "PosixAccountSchemas"
+            "PosixAccountSchemas",
+            "LdapPublicKeySchemas"
         ]
     },
     "schema": {
@@ -143,6 +144,22 @@
                     "posix_account_schemas_i1": {
                         "unique": true,
                         "columns": [ "ldap_schema_id", "revision", "posix_account_schema_id" ]
+                    }
+                }
+            },
+            "ldap_public_key_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "ldap_schemas", "column": "id" }
+                    }
+                },
+                "changelog": true,
+                "indexes": {
+                    "ldap_public_key_schemas_i1": {
+                        "unique": true,
+                        "columns": [ "ldap_schema_id", "revision", "ldap_public_key_schema_id" ]
                     }
                 }
             }
