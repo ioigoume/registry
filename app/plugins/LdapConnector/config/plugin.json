@@ -10,7 +10,8 @@
             "PosixAccountSchemas",
             "LdapPublicKeySchemas",
             "GroupOfNamesSchemas",
-            "VoPosixGroupSchemas"
+            "VoPosixGroupSchemas",
+            "VoPosixAccountSchemas"
         ]
     },
     "schema": {
@@ -194,6 +195,22 @@
                     "vo_posix_group_schemas_i1": {
                         "unique": true,
                         "columns": [ "ldap_schema_id", "revision", "vo_posix_group_schema_id" ]
+                    }
+                }
+            },
+            "vo_posix_account_schemas": {
+                "columns": {
+                    "id": {},
+                    "ldap_schema_id": {
+                        "type": "integer",
+                        "foreignkey": { "table": "ldap_schemas", "column": "id" }
+                    }
+                },
+                "changelog": true,
+                "indexes": {
+                    "vo_posix_account_schemas_i1": {
+                        "unique": true,
+                        "columns": [ "ldap_schema_id", "revision", "vo_posix_account_schema_id" ]
                     }
                 }
             }
