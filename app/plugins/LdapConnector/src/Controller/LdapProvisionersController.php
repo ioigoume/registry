@@ -1,4 +1,5 @@
 <?php
+
 /**
  * COmanage Registry LDAP Provisioners Controller
  *
