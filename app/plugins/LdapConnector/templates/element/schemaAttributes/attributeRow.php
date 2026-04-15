@@ -35,6 +35,7 @@ $renderMode  = (string)($renderMode ?? 'li');
 $objectclass = trim((string)($objectclass ?? ''));
 
 $liKey = preg_replace('/[^a-zA-Z0-9\-_]/', '-', $attr);
+$descId = $checkboxId !== '' ? ($checkboxId . '-desc') : ('schema-attr-desc-' . $liKey);
 
 // Prefer translation with objectclass namespace ONLY:
 //   field.LdapConnector.{objectclass}.{attr}
@@ -86,8 +87,12 @@ if ($required) {
         'checked'  => $export,
         'disabled' => $required,
         'value'    => 1,
+        'aria-describedby' => (!empty($desc) ? $descId : null),
       ]) ?>
-        <code><?= h($attr) ?></code><?php if (!empty($desc)): ?> (<?= h($desc) ?>)<?php endif; ?>
+        <code><?= h($attr) ?></code>
+        <?php if (!empty($desc)): ?>
+          <span id="<?= h($descId) ?>">(<?= h($desc) ?>)</span>
+        <?php endif; ?>
       <?php if ($renderMode === 'subfield'): ?>
           (<?= h($title) ?>)
       <?php endif; ?>
@@ -102,6 +107,7 @@ if ($required) {
         'value'      => $typeId ?? null,
         'class'      => 'form-select',
         'aria-label' => __d('ldap_connector', 'schema.type_for', [$attr]),
+        'aria-describedby' => (!empty($desc) ? $descId : null),
       ]) ?>
     </div>
 <?php endif; ?>
