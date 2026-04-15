@@ -44,5 +44,6 @@ $subnav = [
   'action' => [
     'LdapConnector.LdapSchemas' => ['edit'],
     'LdapConnector.PosixGroupSchemas' => ['edit'],
-  ]
+  ],
+  'counter' => ['LdapConnector.LdapSchemas'],
 ];

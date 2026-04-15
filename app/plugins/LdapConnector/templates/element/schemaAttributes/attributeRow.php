@@ -11,6 +11,7 @@
  * - $typeId mixed
  * - $typeOptions array|null  (null => don't render selector)
  * - $checkboxId string
+ * - $description string
  * - $renderMode string 'li'|'subfield' (default 'li')
  * - $objectclass string (required for namespaced i18n key)
  */
@@ -19,16 +20,16 @@ declare(strict_types=1);
 
 use Cake\Utility\Inflector;
 
-$idField     = (string)($idField ?? '');
-$exportField = (string)($exportField ?? '');
-$typeIdField = (string)($typeIdField ?? '');
+$idField     = $idField ?? '';
+$exportField = $exportField ?? '';
+$typeIdField = $typeIdField ?? '';
 
-$attr        = (string)($attr ?? '');
-$required    = (bool)($required ?? false);
-$export      = (bool)($export ?? false);
+$attr        = $attr ?? '';
+$required    = $required ?? false;
+$export      = $export ?? false;
 $typeOptions = $typeOptions ?? null;
 
-$checkboxId  = (string)($checkboxId ?? '');
+$checkboxId  = $checkboxId ?? '';
 $renderMode  = (string)($renderMode ?? 'li');
 
 $objectclass = trim((string)($objectclass ?? ''));
@@ -39,11 +40,18 @@ $liKey = preg_replace('/[^a-zA-Z0-9\-_]/', '-', $attr);
 //   field.LdapConnector.{objectclass}.{attr}
 // If missing, fall back to humanized attribute.
 $title = '';
+$desc  = '';
 if ($objectclass !== '') {
   $msgid = 'field.LdapConnector.' . $objectclass . '.' . $attr;
   $title = __d('ldap_connector', $msgid);
   if ($title === $msgid) {
     $title = '';
+  }
+
+  $descMsgid = $msgid . '.desc';
+  $desc = __d('ldap_connector', $descMsgid);
+  if ($desc === $descMsgid) {
+    $desc = '';
   }
 }
 
@@ -79,7 +87,7 @@ if ($required) {
         'disabled' => $required,
         'value'    => 1,
       ]) ?>
-        <code><?= h($attr) ?></code>
+        <code><?= h($attr) ?></code><?php if (!empty($desc)): ?> (<?= h($desc) ?>)<?php endif; ?>
       <?php if ($renderMode === 'subfield'): ?>
           (<?= h($title) ?>)
       <?php endif; ?>

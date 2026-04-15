@@ -35,7 +35,8 @@ $subnav = [
     'ProvisioningTargets' => ['edit'],
     'LdapConnector.LdapProvisioners' => ['edit'],
     'LdapConnector.LdapSchemas' => ['index'],
-  ]
+  ],
+  'counter' => ['LdapConnector.LdapSchemas'],
 ];
 
 // Top Links

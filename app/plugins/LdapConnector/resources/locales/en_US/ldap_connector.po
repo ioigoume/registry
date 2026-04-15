@@ -91,3 +91,8 @@ msgstr "State"
 msgid "field.LdapConnector.organizationalPerson.postalCode"
 msgstr "Postal Code"
 
+msgid "field.LdapConnector.eduMember.isMemberOf.desc"
+msgstr "Applies to Person"
+
+msgid "field.LdapConnector.eduMember.hasMember.desc"
+msgstr "Applies to Group"
