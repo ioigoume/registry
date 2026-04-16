@@ -13,7 +13,7 @@
 
 declare(strict_types=1);
 
-$gkeyForAttr = (string)($gkeyForAttr ?? '');
+$gkeyForAttr = $gkeyForAttr ?? '';
 $gcfg = is_array($gcfg ?? null) ? $gcfg : [];
 $groupingSelections = is_array($groupingSelections ?? null) ? $groupingSelections : [];
 

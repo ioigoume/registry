@@ -40,17 +40,17 @@ $fields = [
         'fieldPrefix' => 'LdapSchemaAttributes',
 
         // Use AutoViewVars from LdapSchemasTable:
-        // - telephoneNumbersTypes => Types for TelephoneNumbers.type (keyed for select)
-        // - addressesTypes        => Types for Addresses.type (keyed for select)
+        // - telephoneNumberTypes => Types for TelephoneNumbers.type (keyed for select)
+        // - addressTypes        => Types for Addresses.type (keyed for select)
         'typeOptionsByAttribute' => [
-          'telephoneNumber' => $telephoneNumbersTypes ?? [],
-          'facsimileTelephoneNumber' => $telephoneNumbersTypes ?? [],
+          'telephoneNumber' => $telephoneNumberTypes ?? [],
+          'facsimileTelephoneNumber' => $telephoneNumberTypes ?? [],
         ],
 
         'groupings' => [
           'address' => [
             'label'   => __d('field', 'Address'),
-            'options' => $addressesTypes ?? [],
+            'options' => $addressTypes ?? [],
             'members' => ['street', 'l', 'st', 'postalCode'],
             'dataKey' => 'address',
           ]

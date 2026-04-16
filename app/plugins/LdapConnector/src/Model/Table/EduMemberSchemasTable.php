@@ -85,7 +85,7 @@ class EduMemberSchemasTable extends Table {
 
     // For attribute-level type selection (eg hasMember identifier type)
     $this->setAutoViewVars([
-      'identifiersTypes' => [
+      'identifierTypes' => [
         'type' => 'type',
         'attribute' => 'Identifiers.type'
       ]
@@ -150,13 +150,13 @@ class EduMemberSchemasTable extends Table {
           'isMemberOf' => [
             'required'    => false,
             'multiple'    => true,
-            'description' => __d('ldap_connector', 'field.LdapConnector.eduMember.isMemberOf.desc')
+            'description' => __d('ldap_connector', 'field.LdapConnector.eduMember.isMemberOf')
           ],
           'hasMember' => [
             'required'         => false,
             'multiple'         => true,
             'default_type_id'  => $uidTypeId,
-            'description'      => __d('ldap_connector', 'field.LdapConnector.eduMember.hasMember.desc')
+            'description'      => __d('ldap_connector', 'field.LdapConnector.eduMember.hasMember')
           ]
         ]
       ]

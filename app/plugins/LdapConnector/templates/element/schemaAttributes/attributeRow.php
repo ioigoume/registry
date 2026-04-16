@@ -1,9 +1,33 @@
 <?php
 /**
  * Attribute row element for schemaAttributes
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry-plugins
+ * @since         COmanage Registry v5.0.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  *
  * Expects:
  * - $idField, $exportField, $typeIdField string
+ * - $useOrgValueField string (optional; required if $allowOrgValue true)
+ * - $allowOrgValue bool (optional)
+ * - $useOrgValue bool (optional)
  * - $id mixed
  * - $attr string
  * - $required bool
@@ -23,11 +47,17 @@ use Cake\Utility\Inflector;
 $idField     = $idField ?? '';
 $exportField = $exportField ?? '';
 $typeIdField = $typeIdField ?? '';
+$useOrgValueField = $useOrgValueField ?? '';
 
 $attr        = $attr ?? '';
 $required    = $required ?? false;
 $export      = $export ?? false;
+
+$typeId      = $typeId ?? null;
 $typeOptions = $typeOptions ?? null;
+
+$allowOrgValue = $allowOrgValue ?? false;
+$useOrgValue   = $useOrgValue ?? false;
 
 $checkboxId  = $checkboxId ?? '';
 $renderMode  = (string)($renderMode ?? 'li');
@@ -63,6 +93,16 @@ if ($title === '') {
   }
 }
 
+// Normalize $typeOptions: null means "don't render", array means "render"
+if ($typeOptions !== null) {
+  $typeOptions = is_array($typeOptions) ? $typeOptions : [];
+}
+
+// Stable id for the type select (used only if type selector is rendered)
+$safeOc = preg_replace('/[^a-zA-Z0-9\-_]/', '-', ($objectclass !== '' ? $objectclass : 'oc'));
+$safeAttr = preg_replace('/[^a-zA-Z0-9\-_]/', '-', (string)$attr);
+$typeSelectId = "ldap-schema-attr-{$safeOc}-{$safeAttr}-type_id";
+
 // Render the "field-info" inner controls once, then wrap depending on renderMode
 ob_start();
 ?>
@@ -97,12 +137,12 @@ if ($required) {
           (<?= h($title) ?>)
       <?php endif; ?>
     </label>
-</div>
 
-<?php if ($typeOptions !== null): ?>
+<?php if ($typeOptions !== null && $typeIdField !== ''): ?>
   <?php $typeOptions = is_array($typeOptions) ? $typeOptions : []; ?>
     <div class="input select">
       <?= $this->Form->select($typeIdField, $typeOptions, [
+        'id'         => $typeSelectId,
         'empty'      => __d('ldap_connector', 'types.all'),
         'value'      => $typeId ?? null,
         'class'      => 'form-select',
@@ -110,6 +150,16 @@ if ($required) {
         'aria-describedby' => (!empty($desc) ? $descId : null),
       ]) ?>
     </div>
+  <?php endif; ?>
+</div>
+
+<?php if (!empty($allowOrgValue) && $useOrgValueField !== ''): ?>
+  <?= $this->element('LdapConnector.schemaAttributes/attributeControls', [
+    'attr'            => $attr,
+    'objectclass'     => $objectclass,
+    'useOrgValueField'=> $useOrgValueField,
+    'useOrgValue'     => $useOrgValue,
+  ]) ?>
 <?php endif; ?>
 
 <?php

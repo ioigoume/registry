@@ -69,11 +69,11 @@ class LdapSchemasTable extends Table {
         'type'  => 'enum',
         'class' => 'SuspendableStatusEnum'
       ],
-      'telephoneNumbersTypes' => [
+      'telephoneNumberTypes' => [
         'type' => 'type',
         'attribute' => 'TelephoneNumbers.type'
       ],
-      'addressesTypes' => [
+      'addressTypes' => [
         'type' => 'type',
         'attribute' => 'Addresses.type'
       ]

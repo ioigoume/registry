@@ -91,8 +91,14 @@ msgstr "State"
 msgid "field.LdapConnector.organizationalPerson.postalCode"
 msgstr "Postal Code"
 
-msgid "field.LdapConnector.eduMember.isMemberOf.desc"
+msgid "field.LdapConnector.eduMember.isMemberOf"
 msgstr "Applies to Person"
 
-msgid "field.LdapConnector.eduMember.hasMember.desc"
+msgid "field.LdapConnector.eduMember.hasMember"
 msgstr "Applies to Group"
+
+msgid "field.LdapConnector.eduPerson.use_org_value"
+msgstr "Use value from External Identity Source"
+
+msgid "field.LdapConnector.eduPerson.use_org_value.desc"
+msgstr "When enabled, the exported value is taken from the person’s External Identity Source record."

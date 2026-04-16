@@ -86,11 +86,11 @@ class OrganizationalPersonSchemasTable extends Table
     $this->setIndexContains(['LdapSchemas']);
 
     $this->setAutoViewVars([
-      'telephoneNumbersTypes' => [
+      'telephoneNumberTypes' => [
         'type' => 'type',
         'attribute' => 'TelephoneNumbers.type'
       ],
-      'addressesTypes' => [
+      'addressTypes' => [
         'type' => 'type',
         'attribute' => 'Addresses.type'
       ]

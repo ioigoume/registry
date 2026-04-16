@@ -53,6 +53,7 @@
  * - $objectclass              string objectclass name (eg: 'person')
  * - $fieldPrefix              string form prefix (default: 'LdapSchemaAttributes')
  * - $typeOptionsByAttribute   (optional) array attrName => optionsArray (type_id => display_name)
+ * - $orgValueAttributes       (optional) array attrName => bool (true => render use_org_value checkbox)
  * - $groupings                (optional) array groupingKey => [
  *                               'label'   => string,
  *                               'options' => optionsArray (type_id => display_name),
@@ -73,6 +74,11 @@ $fieldPrefix = $fieldPrefix ?? 'LdapSchemaAttributes';
 $typeOptionsByAttribute = $typeOptionsByAttribute ?? [];
 if (!is_array($typeOptionsByAttribute)) {
   $typeOptionsByAttribute = [];
+}
+
+$orgValueAttributes = $orgValueAttributes ?? [];
+if (!is_array($orgValueAttributes)) {
+  $orgValueAttributes = [];
 }
 
 $groupings = $groupings ?? [];
@@ -136,6 +142,7 @@ $ungroupedRows = '';
           $required  = is_object($a) ? (!empty($a->required)) : (!empty($a['required']));
           $export    = is_object($a) ? (!empty($a->export)) : (!empty($a['export']));
           $typeId    = is_object($a) ? ($a->type_id ?? null) : ($a['type_id'] ?? null);
+          $useOrgValue = is_object($a) ? (!empty($a->use_org_value)) : (!empty($a['use_org_value'] ?? false));
 
           if (!is_string($attr) || $attr === '') {
             continue;
@@ -147,9 +154,10 @@ $ungroupedRows = '';
           }
 
           // Field paths that Standard/Cake will post as an array
-          $idField     = "{$fieldPrefix}.{$i}.id";
-          $exportField = "{$fieldPrefix}.{$i}.export";
-          $typeIdField = "{$fieldPrefix}.{$i}.type_id";
+          $idField          = "{$fieldPrefix}.{$i}.id";
+          $exportField      = "{$fieldPrefix}.{$i}.export";
+          $typeIdField      = "{$fieldPrefix}.{$i}.type_id";
+          $useOrgValueField = "{$fieldPrefix}.{$i}.use_org_value";
 
           // Generate a stable, unique id so <label for="..."> works for accessibility
           $safeOc = preg_replace('/[^a-zA-Z0-9\-_]/', '-', (string)$objectclass);
@@ -164,6 +172,9 @@ $ungroupedRows = '';
           if (array_key_exists($attr, $typeOptionsByAttribute)) {
             $typeOptions = is_array($typeOptionsByAttribute[$attr]) ? $typeOptionsByAttribute[$attr] : [];
           }
+
+          // Should we render a per-attribute use_org_value checkbox?
+          $allowOrgValue = !empty($orgValueAttributes[$attr]);
 
           // If this attribute is the first member of its grouping encountered, render the grouping selector once
           if (!empty($gkeyForAttr)
@@ -186,32 +197,40 @@ $ungroupedRows = '';
               'idField'     => $idField,
               'exportField' => $exportField,
               'typeIdField' => $typeIdField,
+              'useOrgValueField' => $useOrgValueField,
+              'allowOrgValue'    => $allowOrgValue,
+              'useOrgValue'      => $useOrgValue,
               'id'          => $id,
               'attr'        => $attr,
-              'required'    => (bool)$required,
-              'export'      => (bool)$export,
+              'required'    => $required,
+              'export'      => $export,
               'typeId'      => $typeId,
               'typeOptions' => $typeOptions,
               'checkboxId'  => $checkboxId,
               'renderMode'  => 'subfield',
-          'objectclass' => $objectclass,
+              'objectclass' => $objectclass,
             ]);
           } else {
             $ungroupedRows .= $this->element('LdapConnector.schemaAttributes/attributeRow', [
               'idField'     => $idField,
               'exportField' => $exportField,
               'typeIdField' => $typeIdField,
+              'useOrgValueField' => $useOrgValueField,
+              'allowOrgValue'    => $allowOrgValue,
+              'useOrgValue'      => $useOrgValue,
               'id'          => $id,
               'attr'        => $attr,
-              'required'    => (bool)$required,
-              'export'      => (bool)$export,
+              'required'    => $required,
+              'export'      => $export,
               'typeId'      => $typeId,
               'typeOptions' => $typeOptions,
               'checkboxId'  => $checkboxId,
               'renderMode'  => 'li',
-          'objectclass' => $objectclass,
+              'objectclass' => $objectclass,
             ]);
           }
+
+
           ?>
         <?php endforeach; ?>
 

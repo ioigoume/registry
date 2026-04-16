@@ -1,0 +1,227 @@
+<?php
+/**
+ * COmanage Registry LDAP Connector Schema eduPerson Table
+ *
+ * Portions licensed to the University Corporation for Advanced Internet
+ * Development, Inc. ("UCAID") under one or more contributor license agreements.
+ * See the NOTICE file distributed with this work for additional information
+ * regarding copyright ownership.
+ *
+ * UCAID licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with the
+ * License. You may obtain a copy of the License at:
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * @link          https://www.internet2.edu/comanage COmanage Project
+ * @package       registry-plugins
+ * @since         COmanage Registry v5.3.0
+ * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+ */
+
+declare(strict_types=1);
+
+namespace LdapConnector\Model\Table;
+
+use Cake\Datasource\EntityInterface;
+use Cake\ORM\RulesChecker;
+use Cake\ORM\Table;
+use Cake\ORM\TableRegistry;
+use Cake\Validation\Validator;
+
+class EduPersonSchemasTable extends Table
+{
+  use \App\Lib\Traits\AutoViewVarsTrait;
+  use \App\Lib\Traits\ChangelogBehaviorTrait;
+  use \App\Lib\Traits\CoLinkTrait;
+  use \App\Lib\Traits\HistoryTrait;
+  use \App\Lib\Traits\LabeledLogTrait;
+  use \App\Lib\Traits\LayoutTrait;
+  use \App\Lib\Traits\PermissionsTrait;
+  use \App\Lib\Traits\PrimaryLinkTrait;
+  use \App\Lib\Traits\QueryModificationTrait;
+  use \App\Lib\Traits\TableMetaTrait;
+  use \App\Lib\Traits\ValidationTrait;
+  use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
+
+  public function initialize(array $config): void
+  {
+    parent::initialize($config);
+
+    $this->addBehavior('Changelog');
+    $this->addBehavior('Log');
+    $this->addBehavior('Timestamp');
+
+    $this->belongsTo('LdapConnector.LdapSchemas');
+    $this->hasMany('LdapConnector.LdapSchemaAttributes', [
+      'foreignKey'   => 'ldap_schema_id',
+      'bindingKey'   => 'ldap_schema_id',
+      'propertyName' => 'ldap_schema_attributes',
+      'conditions'   => ['LdapSchemaAttributes.objectclass' => 'eduPerson'],
+      'dependent'    => false,
+    ]);
+
+    $this->setPrimaryLink(['LdapConnector.ldap_schema_id']);
+
+    $this->setViewContains($this->ldapSchemaAttributesContain());
+    $this->setEditContains($this->ldapSchemaAttributesContain());
+    $this->setIndexContains(['LdapSchemas']);
+
+    // View vars for type pickers (Types-backed)
+    $this->setAutoViewVars([
+      'identifierTypes' => [
+        'type' => 'type',
+        'attribute' => 'Identifiers.type'
+      ],
+      'nameTypes' => [
+        'type' => 'type',
+        'attribute' => 'Names.type'
+      ],
+      'affiliationTypes' => [
+        'type' => 'type',
+        'attribute' => 'PersonRoles.affiliation_type'
+      ],
+    ]);
+
+    $this->setPermissions([
+      'entity' => [
+        'delete' => ['platformAdmin', 'coAdmin'],
+        'edit'   => ['platformAdmin', 'coAdmin'],
+        'view'   => ['platformAdmin', 'coAdmin']
+      ],
+      'table' => [
+        'add'   => ['platformAdmin', 'coAdmin'],
+        'index' => ['platformAdmin', 'coAdmin']
+      ]
+    ]);
+  }
+
+  public function generateDisplayField(EntityInterface $entity): ?string
+  {
+    if (empty($entity->ldap_schema) || empty($entity->ldap_schema->description)) {
+      return null;
+    }
+
+    return (string)$entity->ldap_schema->description;
+  }
+
+  public function getAttributes(): array
+  {
+    $coId = !empty($this->curCoId) ? (int)$this->curCoId : null;
+
+    $Types = null;
+    if (!empty($coId)) {
+      $Types = TableRegistry::getTableLocator()->get('Types');
+    }
+
+    $preferredNameTypeId = (!empty($Types) ? $Types->getTypeId($coId, 'Names.type', 'preferred') : null);
+
+    $eppnIdentifierTypeId = (!empty($Types) ? $Types->getTypeId($coId, 'Identifiers.type', 'eppn') : null);
+    $enterpriseIdentifierTypeId = (!empty($Types) ? $Types->getTypeId($coId, 'Identifiers.type', 'enterprise') : null);
+
+    return [
+      'eduPerson' => [
+        'objectclass' => [
+          'required' => false
+        ],
+        'attributes' => [
+          'eduPersonAffiliation' => [
+            'required'       => false,
+            'multiple'       => true,
+            'type_attribute' => 'PersonRoles.affiliation_type'
+          ],
+          'eduPersonEntitlement' => [
+            'required' => false,
+            'multiple' => true
+          ],
+          'eduPersonNickname' => [
+            'required'        => false,
+            'multiple'        => true,
+            'type_attribute'  => 'Names.type',
+            'default_type_id' => $preferredNameTypeId
+          ],
+          'eduPersonOrcid' => [
+            'required'      => false,
+            'multiple'      => true,
+            'alloworgvalue' => true
+          ],
+          'eduPersonPrincipalName' => [
+            'required'        => false,
+            'multiple'        => false,
+            'alloworgvalue'   => true,
+            'type_attribute'  => 'Identifiers.type',
+            'default_type_id' => $eppnIdentifierTypeId
+          ],
+          'eduPersonPrincipalNamePrior' => [
+            'required'        => false,
+            'multiple'        => true,
+            'type_attribute'  => 'Identifiers.type',
+            'default_type_id' => $eppnIdentifierTypeId
+          ],
+          'eduPersonScopedAffiliation' => [
+            'required'       => false,
+            'multiple'       => true,
+            'requirescope'   => true,
+            'type_attribute' => 'PersonRoles.affiliation_type'
+          ],
+          'eduPersonUniqueId' => [
+            'required'        => false,
+            'multiple'        => false,
+            'requirescope'    => true,
+            'type_attribute'  => 'Identifiers.type',
+            'default_type_id' => $enterpriseIdentifierTypeId
+          ]
+        ]
+      ]
+    ];
+  }
+
+  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array
+  {
+    return [];
+  }
+
+  public function validationDefault(Validator $validator): Validator
+  {
+    $validator->add('ldap_schema_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('ldap_schema_id');
+
+    $validator->add('ldap_schema_id', 'uniquePerSchemaRevisionParent', [
+      'rule' => [
+        'validateUnique',
+        ['scope' => ['ldap_schema_id', 'revision', 'edu_person_schema_id']]
+      ],
+      'provider' => 'table',
+      'message' => 'Duplicate eduPerson Schema definition for this LDAP Schema'
+    ]);
+
+    return $validator;
+  }
+
+  public function buildRules(RulesChecker $rules): RulesChecker
+  {
+    $rules->add(
+      $rules->isUnique(
+        ['ldap_schema_id', 'revision', 'edu_person_schema_id'],
+        'Duplicate eduPerson Schema definition for this LDAP Schema'
+      ),
+      'uniqueEduPersonSchemaPerSchemaRevisionParent',
+      ['errorField' => 'ldap_schema_id']
+    );
+
+    return $rules;
+  }
+
+  public function ldapObjectClass(): string
+  {
+    return 'eduPerson';
+  }
+}

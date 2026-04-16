@@ -37,7 +37,7 @@ $fields = [
 
         // Type selector for Identifier-backed attribute(s), eg hasMember
         'typeOptionsByAttribute' => [
-          'hasMember' => $identifiersTypes ?? []
+          'hasMember' => $identifierTypes ?? []
         ],
       ]
     ]
