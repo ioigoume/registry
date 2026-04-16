@@ -607,8 +607,7 @@ class TabHelper extends Helper
    */
   public function getModelTotalCount(string $modelName, array $whereClause): int
   {
-    $modelsName = Inflector::camelize($modelName);
-    $ModelTable = TableRegistry::getTableLocator()->get($modelsName);
+    $ModelTable = TableRegistry::getTableLocator()->get($modelName);
     $count = $ModelTable->find()
                         ->where($whereClause)
                         ->count();

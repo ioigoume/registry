@@ -49,7 +49,8 @@ if(!empty($vv_obj['plugin'])) {
       'ProvisioningTargets' => ['edit'],
       'ProvisioningTargets.Plugin' => ['edit'],
       'ProvisioningTargets.Hierarchy' => ['index']
-    ]
+    ],
+    'counter' => ['ProvisioningTargets.Hierarchy'],
   ];
 } else {
   // Otherwise, provisioning targets get the standard subnavigation treatment.
