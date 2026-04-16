@@ -52,7 +52,6 @@ $subnav = [
     'LdapConnector.LdapProvisioners' => ['edit'],
     'LdapConnector.LdapSchemas' => ['index'],
   ],
-  'counter' => ['LdapConnector.LdapSchemas'],
 ];
 
 // $rowActions appear as row-level menu items in the index view gear icon
