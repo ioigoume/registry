@@ -102,3 +102,12 @@ msgstr "Use value from External Identity Source"
 
 msgid "field.LdapConnector.eduPerson.use_org_value.desc"
 msgstr "When enabled, the exported value is taken from the person’s External Identity Source record."
+
+msgid "field.LdapConnector.inetOrgPerson.use_org_value"
+msgstr "Use value from External Identity Source"
+
+msgid "field.LdapConnector.inetOrgPerson.use_org_value.desc"
+msgstr "When enabled, the exported value is taken from the person’s External Identity Source record."
+
+msgid "field.LdapConnector.inetOrgPerson.o"
+msgstr "Organization Name"
