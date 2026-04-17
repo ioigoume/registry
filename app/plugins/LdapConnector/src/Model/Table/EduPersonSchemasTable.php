@@ -50,6 +50,17 @@ class EduPersonSchemasTable extends Table
   use \App\Lib\Traits\ValidationTrait;
   use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
 
+  /**
+   * Perform Cake model initialization.
+   *
+   * Sets up behaviors, associations, primary link, default contains, view vars for type pickers,
+   * and permissions for eduPerson schema.
+   *
+   * @param array $config Table configuration options passed to the constructor.
+   * @return void
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function initialize(array $config): void
   {
     parent::initialize($config);
@@ -102,6 +113,16 @@ class EduPersonSchemasTable extends Table
     ]);
   }
 
+  /**
+   * Generates a display field for the given entity.
+   *
+   * This method retrieves a description from the parent LDAP Schema
+   * if available and uses it as the display field.
+   *
+   * @param EntityInterface $entity The entity being processed.
+   * @return string|null The generated display field, or null if unavailable.
+   * @since COmanage Registry v5.3.0
+   */
   public function generateDisplayField(EntityInterface $entity): ?string
   {
     if (empty($entity->ldap_schema) || empty($entity->ldap_schema->description)) {
@@ -111,6 +132,15 @@ class EduPersonSchemasTable extends Table
     return (string)$entity->ldap_schema->description;
   }
 
+  /**
+   * Define the LDAP Schema attributes for eduPerson.
+   *
+   * Resolves database-backed default type IDs (where available) based on the current CO context.
+   *
+   * @return array Array of supported attributes and metadata for UI/configuration.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function getAttributes(): array
   {
     $coId = !empty($this->curCoId) ? (int)$this->curCoId : null;
@@ -182,11 +212,30 @@ class EduPersonSchemasTable extends Table
     ];
   }
 
+  /**
+   * Hook to assemble the attributes for this specific schema.
+   *
+   * @param array $configuredAttributes Attributes configured for this target.
+   * @param array $provisioningData Full set of data passed to provision().
+   * @return array Assembled attributes for eduPerson.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array
   {
     return [];
   }
 
+  /**
+   * Default validation rules.
+   *
+   * Enforces single instantiation per ldap_schema_id in a changelog-safe way.
+   *
+   * @param Validator $validator Validator instance to be modified.
+   * @return Validator Modified validator instance with additional rules.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function validationDefault(Validator $validator): Validator
   {
     $validator->add('ldap_schema_id', [
@@ -206,6 +255,17 @@ class EduPersonSchemasTable extends Table
     return $validator;
   }
 
+  /**
+   * Build application integrity rules.
+   *
+   * Ensures that there are no duplicate eduPerson Schema definitions for a given LDAP Schema,
+   * revision, and parent schema.
+   *
+   * @param RulesChecker $rules Rules checker to be modified.
+   * @return RulesChecker Modified rules checker with additional integrity rules.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function buildRules(RulesChecker $rules): RulesChecker
   {
     $rules->add(
@@ -220,6 +280,13 @@ class EduPersonSchemasTable extends Table
     return $rules;
   }
 
+  /**
+   * The LDAP objectclass this schema model manages.
+   *
+   * @return string Objectclass name managed by this schema.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
   public function ldapObjectClass(): string
   {
     return 'eduPerson';
