@@ -36,6 +36,7 @@ use Cake\Http\Response;
 class OrganizationalPersonSchemasController extends StandardPluginController
 {
   use \LdapConnector\Lib\Traits\SchemaAttributeExportTrait;
+  use \LdapConnector\Lib\Traits\SchemaPluginCoIdTrait;
 
   protected array $paginate = [
     'order' => [
@@ -115,49 +116,6 @@ class OrganizationalPersonSchemasController extends StandardPluginController
    */
   public function calculateRequestedCOID(): ?int
   {
-    $action = (string)$this->request->getParam('action');
-
-    if ($action !== 'edit') {
-      return null;
-    }
-
-    $passed = (array)$this->request->getParam('pass');
-    $orgPersonSchemaId = !empty($passed[0]) ? (int)$passed[0] : null;
-
-    if (empty($orgPersonSchemaId)) {
-      return null;
-    }
-
-    $row = $this->OrganizationalPersonSchemas->get($orgPersonSchemaId, contain: [
-      'LdapSchemas' => [
-        'LdapProvisioners' => [
-          'ProvisioningTargets'
-        ]
-      ]
-    ]);
-
-    if (!empty($row->ldap_schema)
-      && !empty($row->ldap_schema->ldap_provisioner)
-      && !empty($row->ldap_schema->ldap_provisioner->provisioning_target)
-      && !empty($row->ldap_schema->ldap_provisioner->provisioning_target->co_id)) {
-      return (int)$row->ldap_schema->ldap_provisioner->provisioning_target->co_id;
-    }
-
-    // Fallback: walk the FKs without relying on contain hydration
-    if (!empty($row->ldap_schema_id)) {
-      $ldapSchema = $this->OrganizationalPersonSchemas->LdapSchemas->get((int)$row->ldap_schema_id, contain: [
-        'LdapProvisioners' => [
-          'ProvisioningTargets'
-        ]
-      ]);
-
-      if (!empty($ldapSchema->ldap_provisioner)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target->co_id)) {
-        return (int)$ldapSchema->ldap_provisioner->provisioning_target->co_id;
-      }
-    }
-
-    return null;
+    return $this->calculateRequestedCOIDForSchemaPluginEdit();
   }
 }

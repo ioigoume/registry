@@ -36,6 +36,7 @@ use Cake\Http\Response;
 class EduPersonSchemasController extends StandardPluginController
 {
   use \LdapConnector\Lib\Traits\SchemaAttributeExportTrait;
+  use \LdapConnector\Lib\Traits\SchemaPluginCoIdTrait;
 
   protected array $paginate = [
     'order' => [
@@ -82,21 +83,6 @@ class EduPersonSchemasController extends StandardPluginController
       $this->set('vv_bc_parent_primarykey', $this->EduPersonSchemas->LdapSchemas->getPrimaryKey());
     }
 
-    // Fallback: walk the FKs without relying on contain hydration
-    if (!empty($row->ldap_schema_id)) {
-      $ldapSchema = $this->EduPersonSchemas->LdapSchemas->get((int)$row->ldap_schema_id, contain: [
-        'LdapProvisioners' => [
-          'ProvisioningTargets'
-        ]
-      ]);
-
-      if (!empty($ldapSchema->ldap_provisioner)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target->co_id)) {
-        return (int)$ldapSchema->ldap_provisioner->provisioning_target->co_id;
-      }
-    }
-
     return parent::beforeRender($event);
   }
 
@@ -112,49 +98,6 @@ class EduPersonSchemasController extends StandardPluginController
    */
   public function calculateRequestedCOID(): ?int
   {
-    $action = (string)$this->request->getParam('action');
-
-    if ($action !== 'edit') {
-      return null;
-    }
-
-    $passed = (array)$this->request->getParam('pass');
-    $eduPersonSchemaId = !empty($passed[0]) ? (int)$passed[0] : null;
-
-    if (empty($eduPersonSchemaId)) {
-      return null;
-    }
-
-    $row = $this->EduPersonSchemas->get($eduPersonSchemaId, contain: [
-      'LdapSchemas' => [
-        'LdapProvisioners' => [
-          'ProvisioningTargets'
-        ]
-      ]
-    ]);
-
-    if (!empty($row->ldap_schema)
-      && !empty($row->ldap_schema->ldap_provisioner)
-      && !empty($row->ldap_schema->ldap_provisioner->provisioning_target)
-      && !empty($row->ldap_schema->ldap_provisioner->provisioning_target->co_id)) {
-      return (int)$row->ldap_schema->ldap_provisioner->provisioning_target->co_id;
-    }
-
-    // Fallback: walk the FKs without relying on contain hydration
-    if (!empty($row->ldap_schema_id)) {
-      $ldapSchema = $this->EduPersonSchemas->LdapSchemas->get((int)$row->ldap_schema_id, contain: [
-        'LdapProvisioners' => [
-          'ProvisioningTargets'
-        ]
-      ]);
-
-      if (!empty($ldapSchema->ldap_provisioner)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target)
-        && !empty($ldapSchema->ldap_provisioner->provisioning_target->co_id)) {
-        return (int)$ldapSchema->ldap_provisioner->provisioning_target->co_id;
-      }
-    }
-
-    return null;
+    return $this->calculateRequestedCOIDForSchemaPluginEdit();
   }
 }
