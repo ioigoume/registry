@@ -54,7 +54,19 @@ $tabAction = $this->Tab->getTabAction($tab, $isNested);
 // Simple use case
 $tabLanguageKey = in_array('index', $navigation_action[$tab], true) ? $tab : 'Properties';
 $title = !empty($tabLabel) ? $tabLabel : __d('controller', $tabLanguageKey, [99]);
-$tabToTableName = StringUtilities::modelNameToQualifiedModelName($tab);
+$request = $this->getRequest();
+$requesterModel = StringUtilities::getQualifiedName(
+  $request->getParam('plugin'),
+  $request->getParam('controller')
+);
+
+// Some tabs (eg GroupMembers from ExternalIdentityRoles context) are not directly
+// associated with the current requester model. Title rendering must not fatal.
+try {
+$tabToTableName = StringUtilities::modelNameToQualifiedModelName($tab, $requesterModel);
+} catch (\Throwable $e) {
+  $tabToTableName = $tab;
+}
 
 // Plugin Configuration Tab
 if (
@@ -62,27 +74,42 @@ if (
   && in_array('edit', $navigation_action[$tab], true)
   && array_search($tab, $vv_subnavigation_tabs, true) !== 0
 ) {
-  $title = __d('operation','configure.plugin');
+  $title = __d('operation', 'configure.plugin');
 } else if (str_contains($tab, '@action.')) { // Top Links/Actions
   [$modelName, ] = explode('@', $tab);
   [, $action] = explode('.', $tab);
   $title = __d('operation', $modelName . '.' . $action);
-  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($modelName);
+
+  try {
+  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($modelName, $requesterModel);
+  } catch (\Throwable $e) {
+    $tabToTableName = $modelName;
+  }
 } else if (str_ends_with($tab, '.Hierarchy')) { // Deep Associations
   $fullModelName = $this->Tab->getAssociation();
   [$plugin, $modelName] = explode('.', $fullModelName);
   $poFile = Inflector::underscore($plugin);
   $title = __d($poFile, 'controller.' . $modelName, [99]);
-  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($fullModelName);
-} else if(str_contains($tabLanguageKey, '.')) { // Simple Plugin Plugin.Model
+
+  try {
+  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($fullModelName, $requesterModel);
+  } catch (\Throwable $e) {
+    $tabToTableName = $fullModelName;
+  }
+} else if (str_contains($tabLanguageKey, '.')) { // Simple Plugin Plugin.Model
   [$plugin, $modelName] = explode('.', $tabLanguageKey);
   $poFile = Inflector::underscore($plugin);
   $title = __d($poFile, 'controller.' . $modelName, [99]);
-  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($tabLanguageKey);
+
+  try {
+  $tabToTableName = StringUtilities::modelNameToQualifiedModelName($tabLanguageKey, $requesterModel);
+  } catch (\Throwable $e) {
+    $tabToTableName = $tabLanguageKey;
+  }
 }
 
 // Insert Counter Badge if applicable
-if(isset($tab_counter)
+if (isset($tab_counter)
   && in_array($tab, $tab_counter, true)
 ) {
   $url = $this->Tab->constructLinkUrl($tab, $curId, $isNested);
@@ -105,7 +132,7 @@ if(isset($tab_counter)
 
 ?>
 
-<?php if(isset($num)): ?>
+<?php if (isset($num)): ?>
 <span class='tab-count'>
   <span class='tab-count-item'><?= $num ?></span>
 </span>

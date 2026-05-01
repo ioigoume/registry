@@ -33,7 +33,6 @@ use App\Lib\Util\StringUtilities;
 use App\Lib\Util\TableUtilities;
 use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
-use Cake\Utility\Inflector;
 use Cake\View\Helper;
 
 class TabHelper extends Helper
@@ -78,8 +77,7 @@ class TabHelper extends Helper
     if(str_ends_with($tab, '.Plugin')) {
       // This is always the second tab of the plugin and it is configuration
       $controller = $curController;
-      $controllerQualifiedName = StringUtilities::modelNameToQualifiedModelName($controller);
-      $plugin = StringUtilities::pluginPlugin($controllerQualifiedName);
+      $plugin = $this->getView()->getPlugin();
       $plugin = !empty($plugin) ? $plugin : null;
       $action = 'configure';
     } else if (str_ends_with($tab, '.Hierarchy')) {
@@ -105,7 +103,11 @@ class TabHelper extends Helper
     ];
 
     if ($action === 'index') {
-      $deepId = $this->getDeepNestedId($linkFilter);
+      // The FK in $linkFilter belongs to the *tab target model* (plugin/controller),
+      // not necessarily the current requester controller.
+      $linkFilterModel = StringUtilities::qualifyModelPath($controller, $plugin);
+
+      $deepId = $this->getDeepNestedId($linkFilter, $linkFilterModel);
       If($deepId !== null) {
         $linkFilterForeignKey = array_key_first($linkFilter);
         $linkFilter[$linkFilterForeignKey] = $deepId;
@@ -135,12 +137,13 @@ class TabHelper extends Helper
   /**
    * Retrieve the ID for a deeply nested association.
    *
-   * @param array $linkFilter The link filter containing foreign key details.
+   * @param array       $linkFilter        The link filter containing foreign key details.
+   * @param string|null $linkFilterModel   Model that owns the FK in $linkFilter (eg "CoreEnroller.EnrollmentAttributes").
    *
    * @return int|null The ID of the deeply nested associated model or null if not found.
    * @since COmanage Registry v5.1.0
    */
-  public function getDeepNestedId(array $linkFilter): ?int
+  public function getDeepNestedId(array $linkFilter, ?string $linkFilterModel = null): ?int
   {
     // Retrieve associated IDs for the current view
     $vv_associated_ids = $this->getView()->get('vv_associated_ids');
@@ -148,12 +151,18 @@ class TabHelper extends Helper
     // Extract the first key from the link filter array (foreign key)
     $linkFilterForeignKey = array_key_first($linkFilter);
 
-    // Derive the model name and qualified model name from the foreign key
-    $modelName = StringUtilities::foreignKeyToClassName($linkFilterForeignKey);
-    $qualifiedModelName = StringUtilities::modelNameToQualifiedModelName($modelName);
+    $request = $this->getView()->getRequest();
+    $requesterModel = StringUtilities::getQualifiedName($request->getParam('plugin'), $request->getParam('controller'));
+
+    // Use the FK owner model (tab target) for strict FK resolution when provided.
+    $fkOwnerModel = $linkFilterModel ?: $requesterModel;
+
+    // STRICT: resolve the FK to a canonical Plugin.Model registry alias using belongsTo metadata
+    $qualifiedModelName = StringUtilities::foreignKeyToQualifiedModelName($linkFilterForeignKey, $fkOwnerModel);
     $table = TableRegistry::getTableLocator()->get($qualifiedModelName);
 
     // Attempt to retrieve the ID from associated IDs using different possible keys
+    $modelName = StringUtilities::foreignKeyToClassName($linkFilterForeignKey);
     $linkFilterId =
         $vv_associated_ids[$qualifiedModelName]
       ?? $vv_associated_ids[$modelName]
@@ -176,9 +185,11 @@ class TabHelper extends Helper
         continue;
       }
 
-      // Convert the foreign key column to model names
+      // STRICT: resolve nested FK relative to the table we are currently traversing
+      // (qualifiedModelName is the requester in this nested context)
+      $fkQualifiedModelName = StringUtilities::foreignKeyToQualifiedModelName($column, $qualifiedModelName);
+
       $fkModelName = StringUtilities::foreignKeyToClassName($column);
-      $fkQualifiedModelName = StringUtilities::modelNameToQualifiedModelName($fkModelName);
 
       // Check for a match in associated IDs
       $candidateId =
@@ -236,13 +247,13 @@ class TabHelper extends Helper
       // Matches the tab to the current controller. It addresses the simple subnavigation
       // The fullModelName can either be a simple Model or a Plugin with the path.
       $tab === $fullModelName && \in_array($curAction, ['index', 'edit', 'view']),
-      // Always mark active the parent Tab
-      !$isNested && $parentModelForNested !== null && $tab === $parentModelForNested && in_array($fullModelName, $nestings),
-      // Match Configuration and Hierarchy tabs
-      isset($plugin) && str_contains($tab, '.Plugin') && $curAction === 'configure',
-      isset($plugin) && str_contains($tab, '.Hierarchy') && $curAction === 'index',
-      // Matches the action tab links, e.g. FileSource/search
-      $tab === "{$curController}@action.{$curAction}" => 'nav-link active',
+        // Always mark active the parent Tab
+        !$isNested && $parentModelForNested !== null && $tab === $parentModelForNested && in_array($fullModelName, $nestings),
+        // Match Configuration and Hierarchy tabs
+        isset($plugin) && str_contains($tab, '.Plugin') && $curAction === 'configure',
+        isset($plugin) && str_contains($tab, '.Hierarchy') && $curAction === 'index',
+        // Matches the action tab links, e.g. FileSource/search
+        $tab === "{$curController}@action.{$curAction}" => 'nav-link active',
       default => 'nav-link'
     };
   }
@@ -259,16 +270,22 @@ class TabHelper extends Helper
    */
   public function tabBelongsToModelPath(string $tab, string $modelFullName, int &$depth = 0): bool
   {
-    $model = TableRegistry::getTableLocator()->get($modelFullName);
-    // We'll start by getting the set of models directly associated with the CO model.
-    $associations = $model->associations();
+    $depth = 0;
 
-    $depth++;
-    foreach($associations->getByType(['belongsTo', 'belongsToMany']) as $ta) {
-      if($ta->getClassName() === $tab) {
-        return true;
-      }
-      return $this->tabBelongsToModelPath($tab, $ta->getClassName(), $depth);
+    $matches = TableUtilities::findAssociationsByTraversal(
+      startModel: $modelFullName,
+      isMatch: static function ($assoc) use ($tab): bool {
+        return $assoc->getClassName() === $tab;
+      },
+      types: ['belongsTo', 'belongsToMany'],
+      maxDepth: 10
+    );
+
+    if (!empty($matches)) {
+      // We don't currently return the actual depth; keep API stable.
+      // If you want the exact depth, we can adjust the utility to return it.
+      $depth = 1;
+      return true;
     }
 
     return false;
@@ -301,7 +318,7 @@ class TabHelper extends Helper
     // Get the ids of all the associated Model records
     $results = [];
     if ($request->getQuery($vv_primary_link) !== null) {
-      TableUtilities::treeTraversalFromPrimaryLink($vv_primary_link, (int)$tid, $results);
+      TableUtilities::treeTraversalFromPrimaryLink($vv_primary_link, (int)$tid, $results, null, $curController);
     } else {
       TableUtilities::treeTraversalFromId($curController, (int)$tid, $results);
     }
@@ -408,14 +425,17 @@ class TabHelper extends Helper
     $modelName      = $tab;
     $curController  = $this->getView()->getRequest()->getParam('controller');
 
+    $request = $this->getView()->getRequest();
+    $requesterModel = StringUtilities::getQualifiedName($request->getParam('plugin'), $request->getParam('controller'));
+
     // We have two use cases. The first one is for the Core models and the second one is for the
     // plugins. In case we have a plugin we need to retrieve the name from the database
     if(str_contains($tab, '.Plugin')) {
-      $modelName = $this->retrievePluginName($tab, (int)$curId);
+      $modelName = $this->retrievePluginName($tab, (int)$curId, $requesterModel);
       $this->setPluginName($modelName);
       $fullModelsName = $modelName;
     } else if (str_contains($tab, '.Hierarchy')) {
-      $modelName = $this->retrievePluginName($tab, (int)$curId);
+      $modelName = $this->retrievePluginName($tab, (int)$curId, $requesterModel);
       [$plugin, ] = explode('.', $modelName);
       foreach ($this->getHasManyAssociationModels($modelName) as $association) {
         $fullModelsName = $association;
@@ -428,7 +448,15 @@ class TabHelper extends Helper
       [$plugin, $modelName] = explode('.', $tab);
     }
 
-    $modelsTable = TableRegistry::getTableLocator()->get(StringUtilities::modelNameToQualifiedModelName($fullModelsName));
+    // Prefer strict canonical resolution first (avoids caching an unintended stub/alias in the Locator).
+    // Fall back to direct instantiation for UI tabs that are not ORM-associated with the requester.
+    try {
+      $qualified = StringUtilities::modelNameToQualifiedModelName($fullModelsName, $requesterModel);
+      $modelsTable = TableRegistry::getTableLocator()->get($qualified);
+    } catch (\Throwable $e) {
+      $modelsTable = TableRegistry::getTableLocator()->get($fullModelsName);
+    }
+
     $primary_link_list = $modelsTable->getPrimaryLinks();
     $primary_link = null;
     if(count($primary_link_list) > 1) {
@@ -492,7 +520,7 @@ class TabHelper extends Helper
    *
    * @return string|null
    * @since  COmanage Registry v5.0.0
- */
+   */
   public function getTabAction(string $tab, bool $isNested = false): ?string
   {
     $vv_sub_nav_attributes    = $this->getView()->get('vv_sub_nav_attributes');
@@ -546,13 +574,25 @@ class TabHelper extends Helper
    * @return string
    * @since  COmanage Registry v5.0.0
    */
-  public function retrievePluginName(string $tab, int $curId): string
+  public function retrievePluginName(string $tab, int $curId, ?string $requesterModel = null): string
   {
     // Get the name of the Core Model
     $coreModel = substr($tab, 0, strrpos($tab, '.'));
 
-    // Ensure we resolve plugin tables correctly
-    $qualifiedCoreModel = StringUtilities::modelNameToQualifiedModelName($coreModel);
+    // STRICT: if this is not a real core table class, require requester context to resolve it canonically
+    if (str_contains($coreModel, '.')) {
+      $qualifiedCoreModel = $coreModel;
+    } else {
+      $coreTableClass = 'App\\Model\\Table\\' . $coreModel . 'Table';
+
+      if (class_exists($coreTableClass)) {
+        $qualifiedCoreModel = $coreModel;
+      } else {
+        // Use requester associations to find the canonical Plugin.Model
+        $qualifiedCoreModel = StringUtilities::modelNameToQualifiedModelName($coreModel, $requesterModel);
+      }
+    }
+
     $ModelTable = TableRegistry::getTableLocator()->get($qualifiedCoreModel);
 
     // If this table actually has a "plugin" column, fetch the plugin model path from the record.
@@ -609,8 +649,8 @@ class TabHelper extends Helper
   {
     $ModelTable = TableRegistry::getTableLocator()->get($modelName);
     $count = $ModelTable->find()
-                        ->where($whereClause)
-                        ->count();
+      ->where($whereClause)
+      ->count();
 
     return $count;
   }

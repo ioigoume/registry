@@ -119,8 +119,9 @@ class BreadcrumbComponent extends Component {
             'co_id' => method_exists($controller, 'getCOID') ? $controller->getCOID() : null
           ];
 
-          // Use fully-qualified model name (handles plugin tables)
-          $modelName = StringUtilities::foreignKeyToQualifiedModelName($queryParam);
+          // Use fully-qualified model name (STRICT: requires requester model context)
+          $requesterModel = StringUtilities::getQualifiedName($request->getParam('plugin'), $request->getParam('controller'));
+          $modelName = StringUtilities::foreignKeyToQualifiedModelName($queryParam, $requesterModel);
 
           $this->injectPrimaryLink($link, true, null, $modelName);
           break; // Only inject the first matching parameter
