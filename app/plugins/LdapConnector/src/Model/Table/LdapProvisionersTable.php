@@ -39,6 +39,7 @@ use Cake\ORM\Table;
 use Cake\ORM\TableRegistry;
 use Cake\Utility\Inflector;
 use Cake\Validation\Validator;
+use CoreServer\Lib\Enum\LdapCommonCodesEnum;
 
 class LdapProvisionersTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -242,17 +243,21 @@ class LdapProvisionersTable extends Table {
     ProvisioningTarget $provisioningTarget,
     string $className,
     object $data,
-    $eligibility
+                       $eligibility
   ): array {
     $serverId = $provisioningTarget->ldap_provisioner->server_id;
 
     // 1. Get the connection from CoreServer
     $cxn = $this->LdapServers->getLdapConnection($serverId);
 
+    if (!$cxn) {
+      throw new \RuntimeException(__d('ldap_connector', 'Failed to obtain LDAP connection for server {0}', [$serverId]));
+    }
+
     // 2. Determine operation based on Eligibility
     if ($eligibility === ProvisioningEligibilityEnum::Deleted || $eligibility === 'Deleted') {
       // ... Delete logic ...
-      // ldap_delete($cxn, $dn);
+      // $this->LdapServers->deleteEntry($cxn, $dn);
       return [
         'status' => ProvisioningStatusEnum::NotProvisioned,
         'comment' => __d('ldap_connector', 'Record removed from LDAP'),
@@ -260,31 +265,12 @@ class LdapProvisionersTable extends Table {
       ];
     }
 
-    // 3. Assemble Attributes
-    // $attributes = $this->assembleAttributes($provisioningTarget, $data, ...);
-
-    // 4. Perform Add/Modify
-    // Try ldap_mod_replace, if LDAP_NO_SUCH_OBJECT, fall back to ldap_add
-    /*
-    $current_error_reporting = error_reporting(0);
-    if (!@ldap_mod_replace($cxn, $dn, $attributes)) {
-        if (ldap_errno($cxn) == 32) { // LDAP_NO_SUCH_OBJECT
-            ldap_add($cxn, $dn, $attributes);
-        } else {
-            $this->LdapServers->logLdapError($cxn, 'ldap_mod_replace', ['dn' => $dn]);
-            throw new \RuntimeException(ldap_error($cxn), ldap_errno($cxn));
-        }
-    }
-    error_reporting($current_error_reporting);
-    */
-
     return [
       'status'      => ProvisioningStatusEnum::Provisioned,
       'comment'     => __d('ldap_connector', 'Record successfully provisioned'),
       'identifier'  => null // Return the DN here if applicable
     ];
   }
-
 
   /**
    * Queries the backend system to determine live provisioning status.
@@ -302,93 +288,85 @@ class LdapProvisionersTable extends Table {
     ?int $groupId,
     ?int $personId
   ): array {
-
-    $ret = [
-      'status'    => ProvisioningStatusEnum::Unknown,
-      'timestamp' => null,
-      'comment'   => ""
-    ];
+    $serverId = $provisioningTarget->ldap_provisioner->server_id;
 
     // 1. You would fetch the calculated DN for this person/group from your LdapProvisionerDns table
     // $dnRecord = $this->LdapProvisionerDns->find()->where([...])->first();
     // For demonstration, assuming $dnRecord contains the DN:
     $dn = 'uid=jdoe,ou=people,dc=example,dc=org'; // Placeholder
 
-    if (!empty($dn)) {
-      try {
-        // Use the new CoreServer queryLdap wrapper
-        $ldapRecord = $this->queryLdap(
-          $provisioningTarget->ldap_provisioner->server_id,
-          $dn,
-          "(objectclass=*)",
-          ['modifytimestamp']
-        );
-
-        if (!empty($ldapRecord['count']) && $ldapRecord['count'] > 0) {
-          $ret['status'] = ProvisioningStatusEnum::Provisioned;
-          $ret['comment'] = $dn;
-
-          if (!empty($ldapRecord[0]['modifytimestamp'][0])) {
-            // timestamp is formatted 20130223145645Z
-            $ret['timestamp'] = strtotime($ldapRecord[0]['modifytimestamp'][0]);
-          }
-        } else {
-          $ret['status'] = ProvisioningStatusEnum::NotProvisioned;
-          $ret['comment'] = $dn;
-        }
-      } catch (\Exception $e) {
-        // LDAP_NO_SUCH_OBJECT (32)
-        if ($e->getCode() == 32) {
-          $ret['status'] = ProvisioningStatusEnum::NotProvisioned;
-          $ret['comment'] = $dn;
-        } else {
-          $ret['status'] = ProvisioningStatusEnum::Unknown;
-          $ret['comment'] = $e->getMessage();
-        }
-      }
-    } else {
-      $ret['status'] = ProvisioningStatusEnum::NotProvisioned;
+    // Guard: no DN on file means not provisioned
+    if (empty($dn)) {
+      return [
+        'status'    => ProvisioningStatusEnum::NotProvisioned,
+        'timestamp' => null,
+        'comment'   => ""
+      ];
     }
 
-    return $ret;
-  }
-
-  /**
-   * Query an LDAP server using the CoreServer connection.
-   *
-   * @param int    $serverId   CoreServer LDAP Server ID
-   * @param string $baseDn     Base DN for the search
-   * @param string $filter     Search filter
-   * @param array  $attributes Attributes to return
-   * @return array Search results
-   * @throws \RuntimeException
-   * @since COmanage Registry v5.3.0
-   */
-  protected function queryLdap(int $serverId, string $baseDn, string $filter, array $attributes = []): array {
-    // Retrieve the established LDAP connection from CoreServer
+    // Guard: no LDAP connection means unknown (hard failure for live status)
     $cxn = $this->LdapServers->getLdapConnection($serverId);
-
     if (!$cxn) {
-      throw new \RuntimeException(__d('ldap_connector', 'Failed to obtain LDAP connection for server {0}', [$serverId]));
+      return [
+        'status'    => ProvisioningStatusEnum::Unknown,
+        'timestamp' => null,
+        'comment'   => __d('ldap_connector', 'Failed to obtain LDAP connection for server {0}', [$serverId])
+      ];
     }
 
-    // Try to search using base DN
-    $current_error_reporting = error_reporting(0);
-    $s = @ldap_search($cxn, $baseDn, $filter, $attributes);
-    error_reporting($current_error_reporting);
+    try {
+      // Use CoreServer LDAP wrapper (action body lives in LdapServersTable)
+      $ldapRecord = $this->LdapServers->queryLdap(
+        $cxn,
+        $dn,
+        "(objectclass=*)",
+        ['modifytimestamp']
+      );
+    } catch (\RuntimeException $e) {
+      // Guard: LDAP_NO_SUCH_OBJECT (32) means not provisioned
+      if ($e->getCode() === LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
+        return [
+          'status'    => ProvisioningStatusEnum::NotProvisioned,
+          'timestamp' => null,
+          'comment'   => $dn
+        ];
+      }
 
-    if (!$s) {
-      $this->LdapServers->logLdapError($cxn, 'ldap_search', [
-        'baseDN' => $baseDn,
-        'filter' => $filter,
-        'attributes' => $attributes
-      ]);
-      throw new \RuntimeException(ldap_error($cxn) . " (" . $baseDn . ")", ldap_errno($cxn));
+      // Guard: any other LDAP/runtime error -> unknown
+      return [
+        'status'    => ProvisioningStatusEnum::Unknown,
+        'timestamp' => null,
+        'comment'   => $e->getMessage()
+      ];
+    } catch (\Throwable $e) {
+      // Guard: unexpected error -> unknown
+      return [
+        'status'    => ProvisioningStatusEnum::Unknown,
+        'timestamp' => null,
+        'comment'   => $e->getMessage()
+      ];
     }
 
-    $ret = ldap_get_entries($cxn, $s);
+    // Guard: entry not found (empty result set) -> not provisioned
+    if (empty($ldapRecord['count']) || (int)$ldapRecord['count'] < 1) {
+      return [
+        'status'    => ProvisioningStatusEnum::NotProvisioned,
+        'timestamp' => null,
+        'comment'   => $dn
+      ];
+    }
 
-    // Do NOT ldap_unbind($cxn) here because the CoreServer manages the connection lifecycle
+    // Provisioned: entry exists in LDAP
+    $ret = [
+      'status'    => ProvisioningStatusEnum::Provisioned,
+      'timestamp' => null,
+      'comment'   => $dn
+    ];
+
+    if (!empty($ldapRecord[0]['modifytimestamp'][0])) {
+      // timestamp is formatted 20130223145645Z
+      $ret['timestamp'] = strtotime($ldapRecord[0]['modifytimestamp'][0]);
+    }
 
     return $ret;
   }
