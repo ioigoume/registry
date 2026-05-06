@@ -22,7 +22,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -49,7 +49,7 @@ class LdapProvisionersController extends StandardPluginController {
    *
    * @return void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function initialize(): void {
     parent::initialize();
@@ -67,7 +67,7 @@ class LdapProvisionersController extends StandardPluginController {
    * @param EventInterface $event Cake Event
    * @return Response|void|null
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function beforeRender(EventInterface $event) {
     $link = $this->getPrimaryLink(true);
@@ -87,7 +87,7 @@ class LdapProvisionersController extends StandardPluginController {
    * @param  string $id LdapProvisioner ID
    * @return void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function resync(string $id) {
     // not yet implemented

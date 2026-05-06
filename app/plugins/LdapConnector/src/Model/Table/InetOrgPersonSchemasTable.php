@@ -254,18 +254,414 @@ class InetOrgPersonSchemasTable extends Table
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * inetOrgPerson attribute mapping is implemented at provisioning time by the connector
-   * and/or by other schema models; this method currently provides no additional mapping.
+   * Implements legacy/v4 parity for inetOrgPerson attribute mapping (People only):
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes for inetOrgPerson.
+   * - givenName: from the Person's primary name "given" (v4 used PrimaryName)
+   * - displayName: from the first matching Name record (preferred/typed) rendered as a CN-style string
+   * - o: from Person Roles organization values (best-effort; v4 used CoPersonRole.o)
+   * - labeledURI: from Url records; if a description is present, append as "URL DESCRIPTION" (v4 behavior)
+   * - mail: from EmailAddress records
+   * - mobile: from TelephoneNumber records of the configured type (mobile)
+   * - employeeNumber: from Identifier of the configured type (default: eppn)
+   * - employeeType: from Person Role affiliation (best-effort; v4 used CoPersonRole.affiliation)
+   * - roomNumber: from Address.room (grouping "address", best-effort across contained addresses)
+   * - uid: from Identifier of the configured type (default: uid); if use_org_value is enabled, prefers
+   *   organizational identity identifiers when available (best-effort)
+   *
+   * Notes / parity caveat:
+   * - v4 distinguished add vs modify and could emit empty arrays on modify to remove attributes; the v5
+   *   schema plugin signature does not include operation context, so this method only emits attributes
+   *   when it has values to set.
+   * - This method only returns attributes that are enabled for export (required OR export) in the
+   *   schema instance configuration.
+   *
+   * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
+   * @param string $className Name of the model being provisioned (eg: People, Groups).
+   * @param object $data Provisioned entity (Person or Group).
+   * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
    * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array
-  {
-    return [];
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data
+  ): array {
+    $ret = [];
+
+    // inetOrgPerson only applies to People provisions
+    if ($className !== 'People' || !($data instanceof \App\Model\Entity\Person)) {
+      return $ret;
+    }
+
+    // Resolve per-schema attribute export config (required OR export)
+    $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
+      $provisioningTarget,
+      'LdapConnector.InetOrgPersonSchemas',
+      $this->ldapObjectClass()
+    );
+
+    $cfgByAttr = $cfg['cfgByAttr'];
+
+    $givenNameEnabled     = $this->ldapSchemaAttributeEnabled($cfgByAttr['givenName'] ?? null);
+    $displayNameEnabled   = $this->ldapSchemaAttributeEnabled($cfgByAttr['displayName'] ?? null);
+    $oEnabled             = $this->ldapSchemaAttributeEnabled($cfgByAttr['o'] ?? null);
+    $labeledUriEnabled    = $this->ldapSchemaAttributeEnabled($cfgByAttr['labeledURI'] ?? null);
+    $mailEnabled          = $this->ldapSchemaAttributeEnabled($cfgByAttr['mail'] ?? null);
+    $mobileEnabled        = $this->ldapSchemaAttributeEnabled($cfgByAttr['mobile'] ?? null);
+    $employeeNumberEnabled= $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeNumber'] ?? null);
+    $employeeTypeEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeType'] ?? null);
+    $roomNumberEnabled    = $this->ldapSchemaAttributeEnabled($cfgByAttr['roomNumber'] ?? null);
+    $uidEnabled           = $this->ldapSchemaAttributeEnabled($cfgByAttr['uid'] ?? null);
+
+    if (
+      !$givenNameEnabled
+      && !$displayNameEnabled
+      && !$oEnabled
+      && !$labeledUriEnabled
+      && !$mailEnabled
+      && !$mobileEnabled
+      && !$employeeNumberEnabled
+      && !$employeeTypeEnabled
+      && !$roomNumberEnabled
+      && !$uidEnabled
+    ) {
+      return $ret;
+    }
+
+    $coId = !empty($data->co_id) ? (int)$data->co_id : null;
+
+    // givenName (v4: from PrimaryName->given)
+    if ($givenNameEnabled) {
+      $primaryName = $data->primary_name ?? null;
+      if (is_object($primaryName) && !empty($primaryName->given)) {
+        // Keep as multi-valued in v5 schema metadata, but v4 effectively emitted one.
+        $ret['givenName'] = [(string)$primaryName->given];
+      }
+    }
+
+    // displayName (v4: first matching Name by type, rendered via generateCn)
+    if ($displayNameEnabled) {
+      $targetTypeId = $cfgByAttr['displayName']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'Names.type', 'preferred');
+      }
+
+      $chosen = null;
+
+      foreach (($data->names ?? []) as $n) {
+        if (!is_object($n)) {
+          continue;
+        }
+
+        if (!empty($targetTypeId)) {
+          $nTypeId = (!empty($n->type_id) ? (int)$n->type_id : null);
+          if (empty($nTypeId) || $nTypeId !== $targetTypeId) {
+            continue;
+          }
+        }
+
+        $chosen = $n;
+        break;
+      }
+
+      // Fallback to primary name if no matching Name is present
+      if ($chosen === null && is_object($data->primary_name ?? null)) {
+        $chosen = $data->primary_name;
+      }
+
+      if ($chosen !== null) {
+        $ret['displayName'] = $this->renderName($chosen);
+      }
+    }
+
+    // o (v4: from CoPersonRole.o; v5 best-effort: PersonRole.organization)
+    if ($oEnabled) {
+      $vals = [];
+
+      foreach (($data->person_roles ?? []) as $pr) {
+        if (!is_object($pr)) {
+          continue;
+        }
+
+        $org = $pr->organization ?? null;
+        if ($org !== null && (string)$org !== '') {
+          $vals[] = (string)$org;
+        }
+      }
+
+      $vals = array_values(array_unique($vals));
+      if (!empty($vals)) {
+        $ret['o'] = $vals;
+      }
+    }
+
+    // labeledURI (v4: url + " " + description if present)
+    if ($labeledUriEnabled) {
+      $targetTypeId = $cfgByAttr['labeledURI']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'Urls.type', 'official');
+      }
+
+      $vals = [];
+
+      foreach (($data->urls ?? []) as $u) {
+        if (!is_object($u) || empty($u->url)) {
+          continue;
+        }
+
+        if (!empty($targetTypeId)) {
+          $uTypeId = (!empty($u->type_id) ? (int)$u->type_id : null);
+          if (empty($uTypeId) || $uTypeId !== $targetTypeId) {
+            continue;
+          }
+        }
+
+        $v = (string)$u->url;
+
+        if (!empty($u->description)) {
+          $v .= ' ' . $u->description;
+        }
+
+        $vals[] = $v;
+      }
+
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+      if (!empty($vals)) {
+        $ret['labeledURI'] = $vals;
+      }
+    }
+
+    // mail
+    if ($mailEnabled) {
+      $targetTypeId = $cfgByAttr['mail']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'EmailAddresses.type', 'official');
+      }
+
+      $vals = [];
+
+      foreach (($data->email_addresses ?? []) as $em) {
+        if (!is_object($em) || empty($em->mail)) {
+          continue;
+        }
+
+        if (!empty($targetTypeId)) {
+          $emTypeId = (!empty($em->type_id) ? (int)$em->type_id : null);
+          if (empty($emTypeId) || $emTypeId !== $targetTypeId) {
+            continue;
+          }
+        }
+
+        $vals[] = (string)$em->mail;
+      }
+
+      $vals = array_values(array_unique($vals));
+      if (!empty($vals)) {
+        $ret['mail'] = $vals;
+      }
+    }
+
+    // mobile (v4: from role telephone numbers; v5 best-effort: person + roles)
+    if ($mobileEnabled) {
+      $targetTypeId = $cfgByAttr['mobile']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'TelephoneNumbers.type', 'mobile');
+      }
+
+      $vals = [];
+
+      $consumeTelList = static function (array $tels) use (&$vals, $targetTypeId): void {
+        foreach ($tels as $tn) {
+          if (!is_object($tn) || empty($tn->number)) {
+            continue;
+          }
+
+          if (!empty($targetTypeId)) {
+            $tnTypeId = (!empty($tn->type_id) ? (int)$tn->type_id : null);
+            if (empty($tnTypeId) || $tnTypeId !== $targetTypeId) {
+              continue;
+            }
+          }
+
+          $vals[] = (string)$tn->number;
+        }
+      };
+
+      $consumeTelList((array)($data->telephone_numbers ?? []));
+
+      foreach (($data->person_roles ?? []) as $pr) {
+        if (!is_object($pr)) {
+          continue;
+        }
+        $consumeTelList((array)($pr->telephone_numbers ?? []));
+      }
+
+      $vals = array_values(array_unique($vals));
+      if (!empty($vals)) {
+        $ret['mobile'] = $vals;
+      }
+    }
+
+    // employeeNumber (v4: from Identifier of configured type)
+    if ($employeeNumberEnabled) {
+      $targetTypeId = $cfgByAttr['employeeNumber']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'Identifiers.type', 'eppn');
+      }
+
+      $val = null;
+
+      foreach (($data->identifiers ?? []) as $id) {
+        if (!is_object($id) || empty($id->identifier)) {
+          continue;
+        }
+
+        if (!empty($targetTypeId)) {
+          $idTypeId = (!empty($id->type_id) ? (int)$id->type_id : null);
+          if (empty($idTypeId) || $idTypeId !== $targetTypeId) {
+            continue;
+          }
+        }
+
+        $val = (string)$id->identifier;
+        break;
+      }
+
+      if ($val !== null && $val !== '') {
+        $ret['employeeNumber'] = $val;
+      }
+    }
+
+    // employeeType (v4: role affiliation, no mapping)
+    if ($employeeTypeEnabled) {
+      $vals = [];
+
+      foreach (($data->person_roles ?? []) as $pr) {
+        if (!is_object($pr)) {
+          continue;
+        }
+
+        // Best-effort: use contained affiliation_type->value when present
+        $v = null;
+
+        if (!empty($pr->affiliation_type) && is_object($pr->affiliation_type) && !empty($pr->affiliation_type->value)) {
+          $v = (string)$pr->affiliation_type->value;
+        }
+
+        if ($v !== null && $v !== '') {
+          $vals[] = $v;
+        }
+      }
+
+      $vals = array_values(array_unique($vals));
+      if (!empty($vals)) {
+        $ret['employeeType'] = $vals;
+      }
+    }
+
+    // roomNumber (grouping address) (v4: from role Address.roomNumber-ish; v5: Address.room)
+    if ($roomNumberEnabled) {
+      $targetTypeId = $this->resolveTypeId($coId, 'Addresses.type', 'official');
+
+      $vals = [];
+
+      $consumeAddrList = static function (array $addrs) use (&$vals, $targetTypeId): void {
+        foreach ($addrs as $a) {
+          if (!is_object($a)) {
+            continue;
+          }
+
+          if (!empty($targetTypeId)) {
+            $aTypeId = (!empty($a->type_id) ? (int)$a->type_id : null);
+            if (empty($aTypeId) || $aTypeId !== $targetTypeId) {
+              continue;
+            }
+          }
+
+          if (!empty($a->room)) {
+            $vals[] = (string)$a->room;
+          }
+        }
+      };
+
+      $consumeAddrList((array)($data->addresses ?? []));
+
+      foreach (($data->person_roles ?? []) as $pr) {
+        if (!is_object($pr)) {
+          continue;
+        }
+        $consumeAddrList((array)($pr->addresses ?? []));
+      }
+
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+      if (!empty($vals)) {
+        $ret['roomNumber'] = $vals;
+      }
+    }
+
+    // uid (v4: Identifier, optionally from Org Identity if configured)
+    if ($uidEnabled) {
+      $useOrgValue = !empty($cfgByAttr['uid']['use_org_value']);
+
+      $targetTypeId = $cfgByAttr['uid']['type_id'] ?? null;
+      $targetTypeId = ($targetTypeId !== null && $targetTypeId !== '') ? (int)$targetTypeId : null;
+
+      if (empty($targetTypeId)) {
+        $targetTypeId = $this->resolveTypeId($coId, 'Identifiers.type', 'uid');
+      }
+
+      $vals = [];
+
+      $consumeIdentifierList = static function (array $idents) use (&$vals, $targetTypeId): void {
+        foreach ($idents as $id) {
+          if (!is_object($id) || empty($id->identifier)) {
+            continue;
+          }
+
+          if (!empty($targetTypeId)) {
+            $idTypeId = (!empty($id->type_id) ? (int)$id->type_id : null);
+            if (empty($idTypeId) || $idTypeId !== $targetTypeId) {
+              continue;
+            }
+          }
+
+          $vals[] = (string)$id->identifier;
+        }
+      };
+
+      if ($useOrgValue) {
+        // Best-effort: if organizational identities are contained, prefer them
+        foreach (($data->org_identity_links ?? []) as $lnk) {
+          if (!is_object($lnk) || empty($lnk->org_identity) || !is_object($lnk->org_identity)) {
+            continue;
+          }
+          $consumeIdentifierList((array)($lnk->org_identity->identifiers ?? []));
+        }
+      }
+
+      // Fallback to Person identifiers
+      if (empty($vals)) {
+        $consumeIdentifierList((array)($data->identifiers ?? []));
+      }
+
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+      if (!empty($vals)) {
+        $ret['uid'] = $vals;
+      }
+    }
+
+    return $ret;
   }
 
   /**
@@ -332,5 +728,51 @@ class InetOrgPersonSchemasTable extends Table
   public function ldapObjectClass(): string
   {
     return 'inetOrgPerson';
+  }
+
+  /**
+   * Helper: resolve default Types.id for a type "value".
+   *
+   * @param int|null $coId
+   * @param string $attribute Eg: 'Names.type'
+   * @param string $value Eg: 'official'
+   * @return int|null
+   */
+  private function resolveTypeId(?int $coId, string $attribute, string $value): ?int
+  {
+    if (empty($coId)) {
+      return null;
+    }
+
+    try {
+      $Types = TableRegistry::getTableLocator()->get('Types');
+      $id = $Types->getTypeId($coId, $attribute, $value);
+
+      return (!empty($id) ? (int)$id : null);
+    } catch (\Throwable $e) {
+      return null;
+    }
+  }
+
+  /**
+   * Helper: render a "CN-like" string from a Name(-like) entity.
+   *
+   * @param object $name
+   * @return string
+   */
+  private function renderName(object $name): string
+  {
+    if (isset($name->full_name) && (string)$name->full_name !== '') {
+      return (string)$name->full_name;
+    }
+
+    $given  = !empty($name->given) ? (string)$name->given : '';
+    $middle = !empty($name->middle) ? (string)$name->middle : '';
+    $family = !empty($name->family) ? (string)$name->family : '';
+
+    $s = trim($given . ' ' . $middle . ' ' . $family);
+
+    $collapsed = ($s !== '' ? preg_replace('/\s+/', ' ', $s) : '.');
+    return ($collapsed !== null ? $collapsed : '.');
   }
 }

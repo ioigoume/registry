@@ -9,7 +9,7 @@ namespace LdapConnector\Model\Table;
  * This class represents the table definition for LDAP Schemas within the LdapConnector plugin.
  *
  * @link   https://www.internet2.edu/comanage COmanage Project
- * @since  COmanage Registry v5.2.0
+ * @since  COmanage Registry v5.3.0
  */
 
 use Cake\ORM\Table;
@@ -37,7 +37,7 @@ class LdapSchemasTable extends Table {
    *
    * @param array $config Table configuration array.
    * @return void
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -102,7 +102,7 @@ class LdapSchemasTable extends Table {
    * @param \Cake\Datasource\EntityInterface $entity Entity
    * @param \ArrayObject $options Save options
    * @return bool
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   public function localAfterSave(
     \Cake\Event\EventInterface $event,
@@ -158,7 +158,7 @@ class LdapSchemasTable extends Table {
    *
    * @param string $pluginModel Eg "LdapConnector.PersonSchemas"
    * @return \Cake\ORM\Table
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   protected function getSchemaPluginTable(string $pluginModel): \Cake\ORM\Table
   {
@@ -172,7 +172,7 @@ class LdapSchemasTable extends Table {
    * @param int $ldapSchemaId LdapSchemas.id
    * @return void
    * @throws \Throwable
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   protected function createSchemaPluginRow(\Cake\ORM\Table $schemaTable, int $ldapSchemaId): void
   {
@@ -190,7 +190,7 @@ class LdapSchemasTable extends Table {
    *
    * @param \Cake\ORM\Table $schemaTable Schema plugin table
    * @return array<string, mixed> Objectclass keyed definitions
-   * @since COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
   protected function getSchemaPluginAttributeDefinitions(\Cake\ORM\Table $schemaTable): array
   {
@@ -262,7 +262,7 @@ class LdapSchemasTable extends Table {
    *
    * @param \Cake\Validation\Validator $validator Validator instance.
    * @return \Cake\Validation\Validator
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function validationDefault(Validator $validator): Validator {
     $schema = $this->getSchema();

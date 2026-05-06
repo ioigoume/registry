@@ -57,7 +57,7 @@ class PersonSchemasTable extends Table {
    * @param array $config Table configuration options passed to the constructor.
    * @return void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function initialize(array $config): void {
     parent::initialize($config);
@@ -118,7 +118,7 @@ class PersonSchemasTable extends Table {
    *
    * @return array Array of supported attributes
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function getAttributes(): array {
     return [
@@ -151,55 +151,127 @@ class PersonSchemasTable extends Table {
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   * Implements the "person" objectclass attribute mapping:
+   * - cn: derived from the Person's primary name (prefer virtual full_name; fallback "." if missing/blank)
+   * - sn: derived from the Person's primary name family; fallback "." if missing/blank
+   * - userPassword: emits only SSHA passwords (password_type = "SH") as "{SSHA}{$hash}"
+   * - pwdAccountLockedTime: when Person status is Expired or Suspended, emits "000001010000Z"
+   *
+   * TODO:
+   * - v4 distinguished add vs modify and could emit empty arrays on modify to remove attributes
+   *   (eg clearing pwdAccountLockedTime). The v5 schema plugin signature does not provide the
+   *   operation context, so this method only emits attributes when it has values to set.
+   * - This method only returns attributes that are enabled for export (required OR export)
+   *   in the schema instance configuration.
+   *
+   * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
+   * @param string $className Name of the model being provisioned (eg: People, Groups).
+   * @param object $data Provisioned entity (Person or Group).
+   * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
-    $attributes = [];
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data
+  ): array {
+    $ret = [];
 
-    if (empty($provisioningData['CoPerson']['id'])) {
-      return $attributes;
+    // Person schema only applies to People provisions
+    if ($className !== 'People' || !($data instanceof \App\Model\Entity\Person)) {
+      return $ret;
     }
 
-    // 1. Map `cn` and `sn` from the Primary Name
-    if (!empty($provisioningData['PrimaryName'])) {
-      $nameData = $provisioningData['PrimaryName'];
+    // Resolve per-schema attribute export config (required OR export)
+    $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
+      $provisioningTarget,
+      'LdapConnector.PersonSchemas',
+      $this->ldapObjectClass()
+    );
 
-      // Ensure we are working with an Entity so we can access the virtual 'full_name'
-      if (!($nameData instanceof \Cake\ORM\Entity)) {
-        $NamesTable = \Cake\ORM\TableRegistry::getTableLocator()->get('Names');
-        $nameEntity = $NamesTable->newEntity($nameData, ['accessibleFields' => ['*' => true]]);
-      } else {
-        $nameEntity = $nameData;
+    $cfgByAttr = $cfg['cfgByAttr'];
+
+    $cnEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['cn'] ?? null);
+    $snEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['sn'] ?? null);
+    $pwEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['userPassword'] ?? null);
+    $lockEnabled = $this->ldapSchemaAttributeEnabled($cfgByAttr['pwdAccountLockedTime'] ?? null);
+
+    if (!$cnEnabled && !$snEnabled && !$pwEnabled && !$lockEnabled) {
+      return $ret;
+    }
+
+    // 1) cn/sn from Primary Name (v4 used PrimaryName; sn must not be blank)
+    $primaryName = $data->primary_name ?? null;
+
+    if (($cnEnabled || $snEnabled) && is_object($primaryName)) {
+      if ($cnEnabled) {
+        // Prefer virtual full_name if available
+        $cn = null;
+
+        if (isset($primaryName->full_name) && (string)$primaryName->full_name !== '') {
+          $cn = (string)$primaryName->full_name;
+        } else {
+          // Fallback: best-effort "given family"
+          $given = !empty($primaryName->given) ? (string)$primaryName->given : '';
+          $family = !empty($primaryName->family) ? (string)$primaryName->family : '';
+          $cn = trim($given . ' ' . $family);
+        }
+
+        $ret['cn'] = ($cn !== '' ? $cn : '.');
       }
 
-      if (!empty($configuredAttributes['cn'])) {
-        $attributes['cn'] = $nameEntity->full_name;
-      }
-
-      if (!empty($configuredAttributes['sn'])) {
-        // The person schema DOES require sn to be populated.
-        $attributes['sn'] = !empty($nameEntity->family) ? $nameEntity->family : '.';
+      if ($snEnabled) {
+        $sn = !empty($primaryName->family) ? (string)$primaryName->family : '.';
+        $ret['sn'] = ($sn !== '' ? $sn : '.');
       }
     } else {
-      // Fallback if PrimaryName is missing but these are required
-      if (!empty($configuredAttributes['cn'])) $attributes['cn'] = '.';
-      if (!empty($configuredAttributes['sn'])) $attributes['sn'] = '.';
-    }
-
-    // 2. Map `userPassword` from cm_passwords
-    if (!empty($configuredAttributes['userPassword']) && !empty($provisioningData['Password'])) {
-      foreach ($provisioningData['Password'] as $up) {
-        if (isset($up['password_type']) && $up['password_type'] === 'SH') {
-          $attributes['userPassword'][] = '{SSHA}' . $up['password'];
-        }
+      // Fallback if PrimaryName is missing (keep required attrs valid)
+      if ($cnEnabled) {
+        $ret['cn'] = '.';
+      }
+      if ($snEnabled) {
+        $ret['sn'] = '.';
       }
     }
 
-    return $attributes;
+    // 2) userPassword from Password records (v4 emitted only SSHA; skip others)
+    if ($pwEnabled) {
+      $values = [];
+
+      foreach (($data->passwords ?? []) as $p) {
+        if (!is_object($p)) {
+          continue;
+        }
+
+        $ptype = (string)($p->password_type ?? '');
+        $pval  = (string)($p->password ?? '');
+
+        // Legacy parity: only Salted SHA1
+        if ($ptype === 'SH' && $pval !== '') {
+          $values[] = '{SSHA}' . $pval;
+        }
+      }
+
+      $values = array_values(array_unique($values));
+
+      if (!empty($values)) {
+        $ret['userPassword'] = $values;
+      }
+    }
+
+    // 3) pwdAccountLockedTime (legacy: set sentinel for Expired or Suspended)
+    if ($lockEnabled) {
+      $status = (string)($data->status ?? '');
+
+      if ($status === \App\Lib\Enum\StatusEnum::Expired || $status === \App\Lib\Enum\StatusEnum::Suspended) {
+        $ret['pwdAccountLockedTime'] = '000001010000Z';
+      }
+      // NOTE: v4 would emit [] on modify to remove; v5 plugin signature does not
+      // indicate modify vs add, so we only emit when it should be present.
+    }
+
+    return $ret;
   }
 
 
@@ -209,7 +281,7 @@ class PersonSchemasTable extends Table {
    * @param Validator $validator Validator instance to be modified.
    * @return Validator Modified validator instance with additional rules.
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function validationDefault(Validator $validator): Validator
   {
@@ -240,7 +312,7 @@ class PersonSchemasTable extends Table {
    * @param RulesChecker $rules Rules checker to be modified.
    * @return RulesChecker Modified rules checker with additional integrity rules.
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function buildRules(RulesChecker $rules): RulesChecker
   {
@@ -261,7 +333,7 @@ class PersonSchemasTable extends Table {
    *
    * @return string Objectclass name managed by this schema.
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function ldapObjectClass(): string
   {

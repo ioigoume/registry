@@ -4,7 +4,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -33,7 +33,7 @@ class LdapSchemaAttributesController extends StandardPluginController
    * @param EventInterface $event Cake Event
    * @return \Cake\Http\Response|null|void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function beforeRender(EventInterface $event)
   {

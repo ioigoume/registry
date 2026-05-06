@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -48,7 +48,7 @@ class LdapSchemasController extends StandardPluggableController {
    *
    * @return void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function initialize(): void
   {
@@ -68,7 +68,7 @@ class LdapSchemasController extends StandardPluggableController {
    * @param EventInterface $event Cake Event
    * @return Response|void|null
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function beforeRender(EventInterface $event) {
     $link = $this->getPrimaryLink(true);

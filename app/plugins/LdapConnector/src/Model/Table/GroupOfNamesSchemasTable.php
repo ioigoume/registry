@@ -33,6 +33,9 @@ use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
 use Cake\Validation\Validator;
+use App\Model\Entity\ProvisioningTarget;
+use Cake\ORM\TableRegistry;
+use App\Model\Entity\Group;
 
 class GroupOfNamesSchemasTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -47,6 +50,7 @@ class GroupOfNamesSchemasTable extends Table {
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
+  use \LdapConnector\Lib\Traits\LdapSchemaProvisioningConfigTrait;
 
   /**
    * Perform Cake model initialization.
@@ -151,96 +155,172 @@ class GroupOfNamesSchemasTable extends Table {
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * This method is expected to be called with provisioning data that includes a group context.
-   * It performs best-effort mapping:
-   * - cn: from group name
-   * - member: from group member DNs (if the provisioning pipeline provides them)
-   * - owner: from group owner DNs (if the provisioning pipeline provides them)
-   * - description: from group description
+   * Best-effort mapping for groupOfNames (Groups only):
+   * - cn: Group name (fallback: description, then ".")
+   * - description: Group description
+   * - member: Member DNs (resolved from LdapProvisionerDns for each member person_id)
+   * - owner: Owner DNs (best-effort; from $group->group_owners if present, else from owners_group_id membership)
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   * Notes:
+   * - This method only returns attributes that are enabled for export (required OR export)
+   *   in the schema instance configuration.
+   * - groupOfNames "member" is operationally required by many LDAP servers; if member is enabled
+   *   but no member DNs can be resolved, this method returns [] (so this schema contributes nothing).
+   *
+   * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
+   * @param string $className Name of the model being provisioned (eg: People, Groups).
+   * @param object $data Provisioned entity (Person or Group).
+   * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
-   * @since  COmanage Registry v5.3.0
+   * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
-    $attributes = [];
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data
+  ): array {
+    $ret = [];
 
-    // This schema is for group objects; if we don't have a group context, do nothing.
-    if (empty($provisioningData['CoGroup']['id'])) {
-      return $attributes;
+    if ($className !== 'Groups' || !($data instanceof Group)) {
+      return $ret;
+    }
+
+    $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
+      $provisioningTarget,
+      'LdapConnector.GroupOfNamesSchemas',
+      $this->ldapObjectClass()
+    );
+
+    $cfgByAttr = $cfg['cfgByAttr'];
+
+    $cnEnabled          = $this->ldapSchemaAttributeEnabled($cfgByAttr['cn'] ?? null);
+    $descriptionEnabled = $this->ldapSchemaAttributeEnabled($cfgByAttr['description'] ?? null);
+    $memberEnabled      = $this->ldapSchemaAttributeEnabled($cfgByAttr['member'] ?? null);
+    $ownerEnabled       = $this->ldapSchemaAttributeEnabled($cfgByAttr['owner'] ?? null);
+
+    if (!$cnEnabled && !$descriptionEnabled && !$memberEnabled && !$ownerEnabled) {
+      return $ret;
     }
 
     // cn
-    if (!empty($configuredAttributes['cn'])) {
-      if (!empty($provisioningData['CoGroup']['name'])) {
-        $attributes['cn'] = $provisioningData['CoGroup']['name'];
-      } elseif (!empty($provisioningData['CoGroup']['description'])) {
-        $attributes['cn'] = $provisioningData['CoGroup']['description'];
+    if ($cnEnabled) {
+      if (!empty($data->name)) {
+        $ret['cn'] = (string)$data->name;
+      } elseif (!empty($data->description)) {
+        $ret['cn'] = (string)$data->description;
       } else {
-        $attributes['cn'] = '.';
+        $ret['cn'] = '.';
       }
     }
 
     // description
-    if (!empty($configuredAttributes['description']) && !empty($provisioningData['CoGroup']['description'])) {
-      $attributes['description'] = $provisioningData['CoGroup']['description'];
+    if ($descriptionEnabled && !empty($data->description)) {
+      $ret['description'] = (string)$data->description;
     }
 
-    // member (DNs of group members; depends on what the provisioning pipeline provides)
-    if (!empty($configuredAttributes['member'])) {
-      if (!empty($provisioningData['CoGroupMemberDn']) && is_array($provisioningData['CoGroupMemberDn'])) {
-        foreach ($provisioningData['CoGroupMemberDn'] as $dn) {
-          if ($dn !== null && $dn !== '') {
-            $attributes['member'][] = (string)$dn;
-          }
+    // Resolve DNs for members/owners via LdapProvisionerDns
+    $ldapProvisionerId = $this->resolveLdapProvisionerIdForProvisioningTarget($provisioningTarget);
+    if (empty($ldapProvisionerId)) {
+      return $ret;
+    }
+
+    $LdapProvisionerDns = TableRegistry::getTableLocator()->get('LdapConnector.LdapProvisionerDns');
+
+    $resolvePersonDn = static function (int $personId) use ($LdapProvisionerDns, $ldapProvisionerId): ?string {
+      if ($personId < 1) {
+        return null;
+      }
+
+      $row = $LdapProvisionerDns->find()
+        ->select(['dn'])
+        ->where([
+          'LdapProvisionerDns.ldap_provisioner_id' => $ldapProvisionerId,
+          'LdapProvisionerDns.person_id' => $personId,
+        ])
+        ->enableHydration(false)
+        ->first();
+
+      return (!empty($row['dn']) ? (string)$row['dn'] : null);
+    };
+
+    // member
+    if ($memberEnabled) {
+      $dns = [];
+
+      foreach (($data->group_members ?? []) as $gm) {
+        if (!is_object($gm) || empty($gm->person_id)) {
+          continue;
         }
-      } elseif (!empty($provisioningData['GroupOfNames']['member']) && is_array($provisioningData['GroupOfNames']['member'])) {
-        foreach ($provisioningData['GroupOfNames']['member'] as $dn) {
-          if ($dn !== null && $dn !== '') {
-            $attributes['member'][] = (string)$dn;
-          }
+
+        $dn = $resolvePersonDn((int)$gm->person_id);
+        if (!empty($dn)) {
+          $dns[] = $dn;
         }
       }
 
-      // groupOfNames requires at least one member; use a placeholder if none resolved
-      if (empty($attributes['member'])) {
-        $attributes['member'] = [''];
+      $dns = array_values(array_unique(array_filter($dns, static fn($v) => $v !== '')));
+
+      if (empty($dns)) {
+        throw new \UnderflowException('member');
       }
+
+      $ret['member'] = $dns;
     }
 
-    // owner (DNs of group owners; optional)
-    if (!empty($configuredAttributes['owner'])) {
-      if (!empty($provisioningData['CoGroupOwnerDn']) && is_array($provisioningData['CoGroupOwnerDn'])) {
-        foreach ($provisioningData['CoGroupOwnerDn'] as $dn) {
-          if ($dn !== null && $dn !== '') {
-            $attributes['owner'][] = (string)$dn;
+    // owner (optional; omit entirely if empty, matching legacy semantics of "no empty owner list on add")
+    if ($ownerEnabled) {
+      $ownerDns = [];
+
+      // If caller provided explicit owners on the entity
+      foreach (($data->group_owners ?? []) as $go) {
+        if (!is_object($go) || empty($go->person_id)) {
+          continue;
+        }
+
+        $dn = $resolvePersonDn((int)$go->person_id);
+        if (!empty($dn)) {
+          $ownerDns[] = $dn;
+        }
+      }
+
+      // Else, best-effort: owners are members of owners_group_id
+      if (empty($ownerDns) && !empty($data->owners_group_id)) {
+        try {
+          $GroupMembers = TableRegistry::getTableLocator()->get('GroupMembers');
+
+          $rows = $GroupMembers->find()
+            ->select(['person_id'])
+            ->where([
+              'GroupMembers.group_id' => (int)$data->owners_group_id,
+              'GroupMembers.deleted' => false,
+            ])
+            ->enableHydration(false)
+            ->all()
+            ->toArray();
+
+          foreach ($rows as $r) {
+            if (empty($r['person_id'])) {
+              continue;
+            }
+
+            $dn = $resolvePersonDn((int)$r['person_id']);
+            if (!empty($dn)) {
+              $ownerDns[] = $dn;
+            }
           }
+        } catch (\Throwable $e) {
+          // best-effort
         }
-      } elseif (!empty($provisioningData['GroupOfNames']['owner']) && is_array($provisioningData['GroupOfNames']['owner'])) {
-        foreach ($provisioningData['GroupOfNames']['owner'] as $dn) {
-          if ($dn !== null && $dn !== '') {
-            $attributes['owner'][] = (string)$dn;
-          }
-        }
+      }
+
+      $ownerDns = array_values(array_unique(array_filter($ownerDns, static fn($v) => $v !== '')));
+
+      if (!empty($ownerDns)) {
+        $ret['owner'] = $ownerDns;
       }
     }
 
-    // Normalize multi-valued attributes
-    foreach (['member', 'owner'] as $attr) {
-      if (!empty($attributes[$attr]) && is_array($attributes[$attr])) {
-        $attributes[$attr] = array_values(array_unique(array_filter(
-          $attributes[$attr],
-          static fn($x) => $x !== null
-        )));
-        if (empty($attributes[$attr])) {
-          unset($attributes[$attr]);
-        }
-      }
-    }
-
-    return $attributes;
+    return $ret;
   }
 
   /**

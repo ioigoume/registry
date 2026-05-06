@@ -29,6 +29,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -48,6 +49,7 @@ class EduMemberSchemasTable extends Table {
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
+  use \LdapConnector\Lib\Traits\LdapSchemaProvisioningConfigTrait;
 
   /**
    * Perform Cake model initialization.
@@ -163,20 +165,142 @@ class EduMemberSchemasTable extends Table {
     ];
   }
 
+
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   *  Example return values:
+   *
+   *  - For a Person provision (className = "People"):
+   *    [
+   *      'isMemberOf' => ['CO:members:active', 'CO:members:all']
+   *    ]
+   *
+   *  - For a Group provision (className = "Groups"):
+   *    [
+   *      'hasMember' => ['alice', 'bob', 'carol']
+   *    ]
+   *
+   *  - If no attributes are enabled/exported for this schema instance, or the current
+   *    entity does not match the supported model for an attribute:
+   *    []
+   *
+   * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
+   * @param string $className Name of the model being provisioned (eg: People, Groups).
+   * @param object $data Provisioned entity (Person or Group).
+   * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
    * @since  COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
-    // TODO: implement mapping once the provisioning payload shapes are confirmed:
-    // - isMemberOf: list of group DNs for a person
-    // - hasMember : list of member values for a group; type_id selects an Identifiers.type
-    return [];
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data
+  ): array {
+    $ret = [];
+
+    // Standardized config resolution (ProvisioningTarget -> LdapProvisioner -> LdapSchema -> LdapSchemaAttributes)
+    $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
+      $provisioningTarget,
+      'LdapConnector.EduMemberSchemas',
+      $this->ldapObjectClass()
+    );
+
+    $cfgByAttr = $cfg['cfgByAttr'];
+
+    // Short-circuit if nothing for this objectclass is enabled for export
+    $isMemberOfEnabled = $this->ldapSchemaAttributeEnabled($cfgByAttr['isMemberOf'] ?? null);
+    $hasMemberEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['hasMember'] ?? null);
+
+    if (!$isMemberOfEnabled && !$hasMemberEnabled) {
+      return $ret;
+    }
+
+    // eduMember:isMemberOf (People) — export group names
+    if ($isMemberOfEnabled && $className === 'People' && $data instanceof Person) {
+      $names = [];
+
+      foreach (($data->group_members ?? []) as $gm) {
+        $groupName = null;
+
+        if (is_object($gm)) {
+          // Prefer contained Group
+          if (!empty($gm->group) && is_object($gm->group) && !empty($gm->group->name)) {
+            $groupName = (string)$gm->group->name;
+          } elseif (!empty($gm->group_id)) {
+            // Fallback: lookup Group name
+            try {
+              $Groups = TableRegistry::getTableLocator()->get('Groups');
+              $g = $Groups->get((int)$gm->group_id);
+              if (!empty($g->name)) {
+                $groupName = (string)$g->name;
+              }
+            } catch (\Throwable $e) {
+              // best-effort
+            }
+          }
+        }
+
+        if ($groupName !== null && $groupName !== '') {
+          $names[] = $groupName;
+        }
+      }
+
+      $names = array_values(array_unique($names));
+
+      if (!empty($names)) {
+        $ret['isMemberOf'] = $names;
+      }
+    }
+
+    // eduMember:hasMember (Groups) — member identifiers of configured type_id
+    if ($hasMemberEnabled && $className === 'Groups' && $data instanceof Group) {
+      $typeId = $cfgByAttr['hasMember']['type_id'] ?? null;
+      $typeId = ($typeId !== null && $typeId !== '') ? (int)$typeId : null;
+
+      $values = [];
+
+      if (!empty($typeId)) {
+        $Identifiers = TableRegistry::getTableLocator()->get('Identifiers');
+
+        foreach (($data->group_members ?? []) as $gm) {
+          $personId = null;
+
+          if (is_object($gm)) {
+            $personId = $gm->person_id ?? null;
+          }
+
+          if (empty($personId)) {
+            continue;
+          }
+
+          $idRows = $Identifiers->find()
+            ->select(['identifier'])
+            ->where([
+              'Identifiers.person_id' => (int)$personId,
+              'Identifiers.type_id'   => $typeId,
+              'Identifiers.status'    => SuspendableStatusEnum::Active,
+            ])
+            ->enableHydration(false)
+            ->all()
+            ->toArray();
+
+          foreach ($idRows as $r) {
+            if (!empty($r['identifier'])) {
+              $values[] = (string)$r['identifier'];
+            }
+          }
+        }
+      }
+
+      $values = array_values(array_unique(array_filter($values, static fn($v) => $v !== '')));
+
+      if (!empty($values)) {
+        $ret['hasMember'] = $values;
+      }
+    }
+
+    return $ret;
   }
 
   /**

@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -55,7 +55,7 @@ class LdapSchemaAttributesTable extends Table
    * @param array $config Table configuration options passed to the constructor.
    * @return void
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function initialize(array $config): void
   {
@@ -94,7 +94,7 @@ class LdapSchemaAttributesTable extends Table
    * @param Validator $validator Validator instance to be modified.
    * @return Validator Modified validator instance with additional rules.
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function validationDefault(Validator $validator): Validator
   {
@@ -154,7 +154,7 @@ class LdapSchemaAttributesTable extends Table
    * @param RulesChecker $rules Rules checker to be modified.
    * @return RulesChecker Modified rules checker.
    * @throws \Throwable
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function buildRules(RulesChecker $rules): RulesChecker
   {

@@ -21,7 +21,7 @@
  *
  * @link          https://www.internet2.edu/comanage COmanage Project
  * @package       registry-plugins
- * @since         COmanage Registry v5.2.0
+ * @since         COmanage Registry v5.3.0
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
@@ -39,7 +39,7 @@ trait LdapObjectClassSchemaTrait
    *
    * @return string LDAP objectclass key
    * @throws \LogicException If the implementing class returns an empty string (implementation error)
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   abstract public function ldapObjectClass(): string;
 
@@ -60,7 +60,7 @@ trait LdapObjectClassSchemaTrait
    * @param string $alias Association alias for the attributes relation (default: 'LdapSchemaAttributes')
    * @return array Contain clause suitable for Cake ORM Query::contain()
    * @throws \LogicException If ldapObjectClass() returns an empty string
-   * @since  COmanage Registry v5.2.0
+   * @since  COmanage Registry v5.3.0
    */
   public function ldapSchemaAttributesContain(string $alias = 'LdapSchemaAttributes'): array
   {
