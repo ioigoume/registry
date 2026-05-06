@@ -27,6 +27,8 @@
 
 $fields = [
   'server_id',
+  'dn_identifier_type_id',
+  'dn_attribute_name',
 ];
 
 $subnav = [

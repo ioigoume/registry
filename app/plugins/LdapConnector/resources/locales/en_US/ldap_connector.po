@@ -109,5 +109,14 @@ msgstr "Use value from External Identity Source"
 msgid "field.LdapConnector.inetOrgPerson.use_org_value.desc"
 msgstr "When enabled, the exported value is taken from the person’s External Identity Source record."
 
-msgid "field.LdapConnector.inetOrgPerson.o"
-msgstr "Organization Name"
+msgid "field.LdapProvisioners.dn_identifier_type_id"
+msgstr "People DN Identifier Type"
+
+msgid "field.LdapProvisioners.dn_identifier_type_id.desc"
+msgstr "When constructing People DNs, use the value associated with this identifier type as the value for the unique component (If multiple values are available for the attribute, the value selected is non-deterministic)"
+
+msgid "field.LdapProvisioners.dn_attribute_name"
+msgstr "People DN Attribute Name"
+
+msgid "field.LdapProvisioners.dn_attribute_name.desc"
+msgstr "When constructing People DNs, use this attribute name for the unique component"

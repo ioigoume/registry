@@ -81,6 +81,10 @@ class LdapProvisionersTable extends Table {
     // Define associations
     $this->belongsTo('ProvisioningTargets');
     $this->belongsTo('Servers');
+    $this->belongsTo('DnIdentifierTypes')
+      ->setClassName('Types')
+      ->setForeignKey('dn_identifier_type_id')
+      ->setProperty('dn_identifier_type');
 
     $this->setDisplayField('server_id');
 
@@ -89,11 +93,19 @@ class LdapProvisionersTable extends Table {
       ->setDependent(true)
       ->setForeignKey('ldap_provisioner_id')
       ->setCascadeCallbacks(true);
+    $this->hasMany('LdapConnector.LdapProvisionerDns')
+      ->setDependent(true)
+      ->setForeignKey('ldap_provisioner_id')
+      ->setCascadeCallbacks(true);
 
     $this->setAutoViewVars([
       'servers' => [
         'type' => 'plugin',
         'model' => 'CoreServer.LdapServers'
+      ],
+      'dnIdentifierTypes' => [
+        'type' => 'type',
+        'attribute' => 'Identifiers.type'
       ]
     ]);
 
@@ -209,17 +221,19 @@ class LdapProvisionersTable extends Table {
     ]);
     $validator->notEmptyString('server_id');
 
+    $this->registerStringValidation($validator, $schema, 'dn_attribute_name', true);
+    $validator->add('dn_identifier_type_id', [
+      'content' => ['rule' => 'isInteger']
+    ]);
+    $validator->notEmptyString('dn_identifier_type_id');
+
 //    $validator->add('cluster_id', [
 //      'content' => ['rule' => 'isInteger']
 //    ]);
 //    $validator->allowEmptyString('cluster_id');
 //
-//    $this->registerStringValidation($validator, $schema, 'dn_attribute_name', true);
-//    $this->registerStringValidation($validator, $schema, 'dn_identifier_type', true);
 //    $this->registerStringValidation($validator, $schema, 'unconf_attr_mode', true);
 //
-//    $this->registerStringValidation($validator, $schema, 'person_ocs', false);
-//    $this->registerStringValidation($validator, $schema, 'group_ocs', false);
 //    $this->registerStringValidation($validator, $schema, 'scope_suffix', false);
 //
 //    $validator->boolean('attr_opts')->allowEmptyString('attr_opts');
@@ -230,10 +244,13 @@ class LdapProvisionersTable extends Table {
   /**
    * Handles provisioning logic for the target.
    *
-   * Implements the business logic to provision records into an external system.
+   * First pass implementation:
+   * - computes and persists DN mappings in ldap_provisioner_dns
+   * - returns computed DN as the provisioning "identifier"
+   * - does not yet push changes to LDAP (attribute assembly + add/modify strategy comes later)
    *
    * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
-   * @param string $className Name of the model being provisioned.
+   * @param string $className Name of the model being provisioned (eg: People, Groups).
    * @param object $data Object data related to the provisioning request.
    * @param string|ProvisioningEligibilityEnum $eligibility Eligibility value for provisioning.
    * @return array Array containing provisioning result keys: status, comment, and identifier.
@@ -245,30 +262,130 @@ class LdapProvisionersTable extends Table {
     object $data,
                        $eligibility
   ): array {
-    $serverId = $provisioningTarget->ldap_provisioner->server_id;
+    // Normalize eligibility
+    $eligibilityValue = (string)$eligibility;
 
-    // 1. Get the connection from CoreServer
-    $cxn = $this->LdapServers->getLdapConnection($serverId);
-
-    if (!$cxn) {
-      throw new \RuntimeException(__d('ldap_connector', 'Failed to obtain LDAP connection for server {0}', [$serverId]));
+    // Short-circuit: ineligible records are not provisioned
+    if ($eligibilityValue === ProvisioningEligibilityEnum::Ineligible) {
+      return [
+        'status'     => ProvisioningStatusEnum::NotProvisioned,
+        'comment'    => __d('ldap_connector', 'Record is not eligible for provisioning'),
+        'identifier' => null,
+      ];
     }
 
-    // 2. Determine operation based on Eligibility
-    if ($eligibility === ProvisioningEligibilityEnum::Deleted || $eligibility === 'Deleted') {
-      // ... Delete logic ...
-      // $this->LdapServers->deleteEntry($cxn, $dn);
+    // We keep the LDAP connection step for later; for now the DN mapping is our integration test.
+    // (You can uncomment this later when you start pushing entries to LDAP.)
+    //
+    // $serverId = $provisioningTarget->ldap_provisioner->server_id;
+    // $cxn = $this->LdapServers->getLdapConnection($serverId);
+    // if (!$cxn) {
+    //   throw new \RuntimeException(__d('ldap_connector', 'Failed to obtain LDAP connection for server {0}', [$serverId]));
+    // }
+
+    $ldapProvisionerId = $provisioningTarget->ldap_provisioner->id ?? null;
+    if (empty($ldapProvisionerId)) {
       return [
-        'status' => ProvisioningStatusEnum::NotProvisioned,
-        'comment' => __d('ldap_connector', 'Record removed from LDAP'),
-        'identifier' => null
+        'status'     => ProvisioningStatusEnum::Unknown,
+        'comment'    => __d('ldap_connector', 'Missing ldap_provisioner configuration on provisioning target'),
+        'identifier' => null,
+      ];
+    }
+
+    $serverId = (int)($provisioningTarget->ldap_provisioner->server_id ?? 0);
+    if ($serverId < 1) {
+      return [
+        'status'     => ProvisioningStatusEnum::Unknown,
+        'comment'    => __d('ldap_connector', 'Missing server_id for LDAP provisioner'),
+        'identifier' => null,
+      ];
+    }
+
+    $CoreLdapServers = TableRegistry::getTableLocator()->get('CoreServer.LdapServers');
+
+    $ldapServer = $CoreLdapServers->find()
+      ->where(['server_id' => $serverId])
+      ->first();
+
+    if (!$ldapServer) {
+      return [
+        'status'     => ProvisioningStatusEnum::Unknown,
+        'comment'    => __d('ldap_connector', 'LDAP server configuration not found for server_id {0}', [$serverId]),
+        'identifier' => null,
+      ];
+    }
+
+    $peopleBaseDn = (string)($ldapServer->basedn ?? '');
+    $groupBaseDn  = (string)($ldapServer->group_basedn ?? '');
+
+    $LdapProvisionerDns = TableRegistry::getTableLocator()->get('LdapConnector.LdapProvisionerDns');
+
+    // Deleted: for first pass, just report "not provisioned" (LDAP delete will come later).
+    if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted || $eligibilityValue === 'Deleted') {
+      return [
+        'status'     => ProvisioningStatusEnum::NotProvisioned,
+        'comment'    => __d('ldap_connector', 'Record removed from LDAP'),
+        'identifier' => null,
+      ];
+    }
+
+    // Eligible provisioning: compute/store DN and return it.
+    if ($className === 'People') {
+      if ($peopleBaseDn === '') {
+        return [
+          'status'     => ProvisioningStatusEnum::Unknown,
+          'comment'    => __d('ldap_connector', 'Missing LDAP server basedn for server_id {0}', [$serverId]),
+          'identifier' => null,
+        ];
+      }
+
+      /** @var \App\Model\Entity\Person $person */
+      $person = $data;
+
+      $dnInfo = $LdapProvisionerDns->obtainPersonDn(
+        provisioningTarget: $provisioningTarget,
+        person: $person,
+        baseDn: $peopleBaseDn,
+        assign: true
+      );
+
+      return [
+        'status'     => !empty($dnInfo['newdn']) ? ProvisioningStatusEnum::Provisioned : ProvisioningStatusEnum::NotProvisioned,
+        'comment'    => !empty($dnInfo['newdnerr']) ? (string)$dnInfo['newdnerr'] : (string)($dnInfo['newdn'] ?? ''),
+        'identifier' => $dnInfo['newdn'] ?? null,
+      ];
+    }
+
+    if ($className === 'Groups') {
+      if ($groupBaseDn === '') {
+        return [
+          'status'     => ProvisioningStatusEnum::Unknown,
+          'comment'    => __d('ldap_connector', 'Missing LDAP server group_basedn for server_id {0}', [$serverId]),
+          'identifier' => null,
+        ];
+      }
+
+      /** @var \App\Model\Entity\Group $group */
+      $group = $data;
+
+      $dnInfo = $LdapProvisionerDns->obtainGroupDn(
+        provisioningTarget: $provisioningTarget,
+        group: $group,
+        groupBaseDn: $groupBaseDn,
+        assign: true
+      );
+
+      return [
+        'status'     => !empty($dnInfo['newdn']) ? ProvisioningStatusEnum::Provisioned : ProvisioningStatusEnum::NotProvisioned,
+        'comment'    => !empty($dnInfo['newdnerr']) ? (string)$dnInfo['newdnerr'] : (string)($dnInfo['newdn'] ?? ''),
+        'identifier' => $dnInfo['newdn'] ?? null,
       ];
     }
 
     return [
-      'status'      => ProvisioningStatusEnum::Provisioned,
-      'comment'     => __d('ldap_connector', 'Record successfully provisioned'),
-      'identifier'  => null // Return the DN here if applicable
+      'status'     => ProvisioningStatusEnum::Unknown,
+      'comment'    => __d('ldap_connector', 'Unsupported provisioning class: {0}', [$className]),
+      'identifier' => null,
     ];
   }
 
@@ -277,25 +394,22 @@ class LdapProvisionersTable extends Table {
    *
    * Verifies if the record exists in the backend and retrieves its current provisioning status.
    *
-   * @param ProvisioningTarget $provisioningTarget The provisioning target entity to check.
+   * @param ProvisioningTarget $cfg The provisioning target entity to check.
    * @param int|null $groupId Optional group ID for the query.
    * @param int|null $personId Optional person ID for the query.
    * @return array Array with provisioning status keys: status, comment, and optional timestamp.
    * @since COmanage Registry v5.3.0
    */
   public function status(
-    ProvisioningTarget $provisioningTarget,
+    ProvisioningTarget $cfg,
     ?int $groupId,
     ?int $personId
   ): array {
-    $serverId = $provisioningTarget->ldap_provisioner->server_id;
+    $serverId = (int)$cfg->ldap_provisioner->server_id;
 
-    // 1. You would fetch the calculated DN for this person/group from your LdapProvisionerDns table
-    // $dnRecord = $this->LdapProvisionerDns->find()->where([...])->first();
-    // For demonstration, assuming $dnRecord contains the DN:
-    $dn = 'uid=jdoe,ou=people,dc=example,dc=org'; // Placeholder
+    $dn = $this->fetchProvisionedDn($cfg, $groupId, $personId);
 
-    // Guard: no DN on file means not provisioned
+    // No DN on file means not provisioned
     if (empty($dn)) {
       return [
         'status'    => ProvisioningStatusEnum::NotProvisioned,
@@ -304,8 +418,9 @@ class LdapProvisionersTable extends Table {
       ];
     }
 
-    // Guard: no LDAP connection means unknown (hard failure for live status)
-    $cxn = $this->LdapServers->getLdapConnection($serverId);
+    $CoreLdapServers = TableRegistry::getTableLocator()->get('CoreServer.LdapServers');
+
+    $cxn = $CoreLdapServers->getLdapConnection($serverId);
     if (!$cxn) {
       return [
         'status'    => ProvisioningStatusEnum::Unknown,
@@ -315,15 +430,14 @@ class LdapProvisionersTable extends Table {
     }
 
     try {
-      // Use CoreServer LDAP wrapper (action body lives in LdapServersTable)
-      $ldapRecord = $this->LdapServers->queryLdap(
+      $ldapRecord = $CoreLdapServers->queryLdap(
         $cxn,
         $dn,
         "(objectclass=*)",
         ['modifytimestamp']
       );
     } catch (\RuntimeException $e) {
-      // Guard: LDAP_NO_SUCH_OBJECT (32) means not provisioned
+      // LDAP_NO_SUCH_OBJECT (32) means not provisioned
       if ($e->getCode() === LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
         return [
           'status'    => ProvisioningStatusEnum::NotProvisioned,
@@ -332,14 +446,14 @@ class LdapProvisionersTable extends Table {
         ];
       }
 
-      // Guard: any other LDAP/runtime error -> unknown
+      // Any other LDAP/runtime error -> unknown
       return [
         'status'    => ProvisioningStatusEnum::Unknown,
         'timestamp' => null,
         'comment'   => $e->getMessage()
       ];
     } catch (\Throwable $e) {
-      // Guard: unexpected error -> unknown
+      // Unexpected error -> unknown
       return [
         'status'    => ProvisioningStatusEnum::Unknown,
         'timestamp' => null,
@@ -347,7 +461,7 @@ class LdapProvisionersTable extends Table {
       ];
     }
 
-    // Guard: entry not found (empty result set) -> not provisioned
+    // Entry not found (empty result set) -> not provisioned
     if (empty($ldapRecord['count']) || (int)$ldapRecord['count'] < 1) {
       return [
         'status'    => ProvisioningStatusEnum::NotProvisioned,
@@ -364,11 +478,56 @@ class LdapProvisionersTable extends Table {
     ];
 
     if (!empty($ldapRecord[0]['modifytimestamp'][0])) {
-      // timestamp is formatted 20130223145645Z
       $ret['timestamp'] = strtotime($ldapRecord[0]['modifytimestamp'][0]);
     }
 
     return $ret;
+  }
+
+  /**
+   * Fetch the currently provisioned DN for a person or group for this LDAP provisioner.
+   *
+   * @param ProvisioningTarget $provisioningTarget Provisioning target (contains ldap_provisioner).
+   * @param int|null $groupId Group ID (if checking group provisioning status).
+   * @param int|null $personId Person ID (if checking person provisioning status).
+   * @return string|null DN if on file, else null.
+   * @throws \Throwable
+   * @since COmanage Registry v5.3.0
+   */
+  protected function fetchProvisionedDn(
+    ProvisioningTarget $provisioningTarget,
+    ?int $groupId,
+    ?int $personId
+  ): ?string {
+    if (empty($personId) && empty($groupId)) {
+      return null;
+    }
+
+    if (empty($provisioningTarget->ldap_provisioner) || empty($provisioningTarget->ldap_provisioner->id)) {
+      return null;
+    }
+
+    $ldapProvisionerId = (int)$provisioningTarget->ldap_provisioner->id;
+
+    $LdapProvisionerDns = TableRegistry::getTableLocator()->get('LdapConnector.LdapProvisionerDns');
+
+    $where = [
+      'LdapProvisionerDns.ldap_provisioner_id' => $ldapProvisionerId,
+    ];
+
+    if (!empty($personId)) {
+      $where['LdapProvisionerDns.person_id'] = $personId;
+    } else {
+      $where['LdapProvisionerDns.group_id'] = (int)$groupId;
+    }
+
+    $dnRecord = $LdapProvisionerDns->find()
+      ->select(['dn'])
+      ->where($where)
+      ->enableHydration(false)
+      ->first();
+
+    return !empty($dnRecord['dn']) ? (string)$dnRecord['dn'] : null;
   }
 
 }

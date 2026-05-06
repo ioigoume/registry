@@ -119,9 +119,19 @@ class BreadcrumbComponent extends Component {
             'co_id' => method_exists($controller, 'getCOID') ? $controller->getCOID() : null
           ];
 
-          // Use fully-qualified model name (STRICT: requires requester model context)
-          $requesterModel = StringUtilities::getQualifiedName($request->getParam('plugin'), $request->getParam('controller'));
+          // Use fully-qualified model name (STRICT first; fallback for context-only params)
+          $requesterModel = StringUtilities::getQualifiedName(
+            $request->getParam('plugin'),
+            $request->getParam('controller')
+          );
+
+          try {
           $modelName = StringUtilities::foreignKeyToQualifiedModelName($queryParam, $requesterModel);
+          } catch (\Throwable $e) {
+            // Context-only query param (not a real belongsTo FK on the requester table):
+            // fall back to convention, eg person_id -> People, group_id -> Groups.
+            $modelName = StringUtilities::foreignKeyToClassName($queryParam);
+          }
 
           $this->injectPrimaryLink($link, true, null, $modelName);
           break; // Only inject the first matching parameter
