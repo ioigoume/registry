@@ -1,7 +1,2 @@
 {
-  "name": "Transmogrify",
-  "version": "1.0.0",
-  "description": "Data migration command to transmogrify data from a source database into the target schema.",
-  "types": {},
-  "schema": null
 }

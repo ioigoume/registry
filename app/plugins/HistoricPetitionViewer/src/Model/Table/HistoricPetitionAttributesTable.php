@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry Approval Collectors Table Table
+ * COmanage Registry Historic Petition Attributes Table
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -39,7 +39,6 @@ class HistoricPetitionAttributesTable extends Table {
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
-  use \App\Lib\Traits\TabTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \App\Lib\Traits\CoLinkTrait;
 
@@ -56,33 +55,15 @@ class HistoricPetitionAttributesTable extends Table {
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');
 
-    $this->setTableType(TableTypeEnum::Metadata);
+    $this->setTableType(TableTypeEnum::Artifact);
 
     // Define associations
     $this->belongsTo('Petitions');
-    $this->belongsTo('HistoricPetitionViewers');
 
     $this->setDisplayField('attribute');
 
     $this->setPrimaryLink('petition_id');
     $this->setRequiresCO(false);
-    $this->setAllowLookupPrimaryLink(['display']);
-
-    $this->setPermissions([
-      // Actions that operate over an entity (ie: require an $id)
-      'entity' => [
-        'delete' =>   false,
-        'dispatch' => false,
-        'display' =>  true,
-        'edit' =>     false,
-        'view' =>     ['platformAdmin', 'coAdmin']
-      ],
-      // Actions that operate over a table (ie: do not require an $id)
-      'table' => [
-        'add' =>      false,
-        'index' =>    ['platformAdmin', 'coAdmin']
-      ]
-    ]);
   }
 
   /**
@@ -110,30 +91,6 @@ class HistoricPetitionAttributesTable extends Table {
 
     // value (text, optional)
     $validator->allowEmptyString('value');
-
-    // petition_hist_attr_id (self-referential changelog FK, optional)
-    $validator->add('petition_hist_attr_id', [
-      'content' => ['rule' => 'isInteger']
-    ]);
-    $validator->allowEmptyString('petition_hist_attr_id');
-
-    // revision (optional integer)
-    $validator->add('revision', [
-      'content' => ['rule' => 'isInteger']
-    ]);
-    $validator->allowEmptyString('revision');
-
-    // deleted (optional boolean)
-    $validator->add('deleted', [
-      'content' => ['rule' => ['boolean']]
-    ]);
-    $validator->allowEmptyString('deleted');
-
-    // actor_identifier (optional, string up to 256)
-    $validator->add('actor_identifier', [
-      'size' => ['rule' => ['maxLength', 256]]
-    ]);
-    $validator->allowEmptyString('actor_identifier');
 
     // created/modified handled by Timestamp behavior; no explicit validation needed
     return $validator;

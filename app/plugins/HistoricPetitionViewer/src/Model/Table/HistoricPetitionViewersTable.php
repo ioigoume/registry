@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry Approval Collectors Table Table
+ * COmanage Registry Historic Petition Viewers Table
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -40,7 +40,6 @@ class HistoricPetitionViewersTable extends Table {
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
-  use \App\Lib\Traits\TabTrait;
   use \App\Lib\Traits\ValidationTrait;
 
   public function initialize(array $config): void {
@@ -50,33 +49,15 @@ class HistoricPetitionViewersTable extends Table {
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');
 
-    $this->setTableType(TableTypeEnum::Metadata);
+    $this->setTableType(TableTypeEnum::Configuration);
 
     // Define associations
-    $this->belongsTo('Petitions');
     $this->belongsTo('EnrollmnetFlowSteps');
 
     $this->setDisplayField('id');
 
     $this->setPrimaryLink('enrollment_flow_step_id');
-    $this->setRequiresCO(false);
     $this->setAllowLookupPrimaryLink(['display']);
-
-    // All the tabs share the same configuration in the ModelTable file
-    $this->setTabsConfig(
-      [
-        // Ordered list of Tabs
-        'tabs' => ['EnrollmentFlowSteps', 'HistoricPetitionViewer.HistoricPetitionViewers'],
-        // What actions will include the subnavigation header
-        'action' => [
-          // If a model renders in a subnavigation mode in edit/view mode, it cannot
-          // render in index mode for the same use case/context
-          // XXX edit should go first.
-          'EnrollmentFlowSteps' => ['view'],
-          'HistoricPetitionViewer.HistoricPetitionViewers' => ['view']
-        ]
-      ]
-    );
 
     $this->setPermissions([
       // Actions that operate over an entity (ie: require an $id)

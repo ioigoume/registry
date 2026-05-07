@@ -1,6 +1,6 @@
 <?php
 /**
- * COmanage Registry Approval Collectors Table Table
+ * COmanage Registry Historic Petition Metadata Records Table
  *
  * Portions licensed to the University Corporation for Advanced Internet
  * Development, Inc. ("UCAID") under one or more contributor license agreements.
@@ -40,7 +40,6 @@ class HistoricPetitionMetadataRecordsTable extends Table {
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
   use \App\Lib\Traits\TableMetaTrait;
-  use \App\Lib\Traits\TabTrait;
   use \App\Lib\Traits\ValidationTrait;
 
   public function initialize(array $config): void {
@@ -55,33 +54,33 @@ class HistoricPetitionMetadataRecordsTable extends Table {
     $this->addBehavior('Log');
     $this->addBehavior('Timestamp');
 
-    $this->setTableType(TableTypeEnum::Metadata);
+    $this->setTableType(TableTypeEnum::Artifact);
 
     // Define associations
     $this->belongsTo('Petitions');
-    $this->belongsTo('HistoricPetitionViewers');
-    $this->belongsTo('EnrollmentFlows');
+    $this->belongsTo('EnrollmentFlows')
+      ->setForeignKey('enrollment_flow_id');
+
+    $this->belongsTo('HistoricPetitionViewers')
+      ->setForeignKey('historic_petition_viewer_id');
+
+    $this->belongsTo('EnrolleePersonRoles')
+      ->setClassName('PersonRoles')
+      ->setForeignKey('enrollee_person_role_id')
+      ->setProperty('enrollee_person_role');
+
+    $this->belongsTo('SponsorPeople')
+      ->setClassName('People')
+      ->setForeignKey('sponsor_person_id')
+      ->setProperty('sponsor_person');
+
+    $this->belongsTo('ApproverPeople')
+      ->setClassName('People')
+      ->setForeignKey('approver_person_id')
+      ->setProperty('approver_person');
 
     $this->setDisplayField('petition_id');
-
-    $this->setRequiresCO(false);
-    $this->setAllowLookupPrimaryLink(['display']);
-
-    $this->setPermissions([
-      // Actions that operate over an entity (ie: require an $id)
-      'entity' => [
-        'delete' =>   false,
-        'dispatch' => false,
-        'display' =>  true,
-        'edit' =>     false,
-        'view' =>     ['platformAdmin', 'coAdmin']
-      ],
-      // Actions that operate over a table (ie: do not require an $id)
-      'table' => [
-        'add' =>      false,
-        'index' =>    ['platformAdmin', 'coAdmin']
-      ]
-    ]);
+    $this->setRequiresCO(true);
   }
 
   /**
@@ -108,10 +107,7 @@ class HistoricPetitionMetadataRecordsTable extends Table {
                'enrollee_person_role_id',
                'sponsor_person_id',
                'approver_person_id',
-               'co_invite_id',
-               'vetting_request_id',
                'historic_petition_metadata_id',
-               'revision'
              ] as $intField) {
       $validator->add($intField, [
         'content' => ['rule' => 'isInteger']
@@ -119,26 +115,15 @@ class HistoricPetitionMetadataRecordsTable extends Table {
       $validator->allowEmptyString($intField);
     }
 
-    // Optional boolean
-    $validator->add('deleted', [
-      'content' => ['rule' => ['boolean']]
-    ]);
-    $validator->allowEmptyString('deleted');
-
     // Strings with size limits (optional)
     // Use ValidationTrait helpers to enforce schema-driven max length and filtering
     foreach ([
                'token',
-               'enrollee_token',
-               'petitioner_token',
-               'return_url',
                'approver_comment',
-               'actor_identifier'
              ] as $strField) {
       $this->registerStringValidation($validator, $schema, $strField, false);
     }
 
-    // created/modified handled by Timestamp behavior
     return $validator;
   }
 }

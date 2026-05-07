@@ -25,8 +25,20 @@
  * @license       Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
  */
 
-// This view does currently not support read-only
 $this->Field->disableFormEditMode();
 
-// There are currently no configurable options for the SSH Key Authenticator
+// There are currently no configurable options
 print $this->element('notify/banner', ['info' => __d('information', 'plugin.config.none')]);
+
+$subnav = [
+  // Ordered list of Tabs
+  'tabs' => ['EnrollmentFlowSteps', 'HistoricPetitionViewer.HistoricPetitionViewers'],
+  // What actions will include the subnavigation header
+  'action' => [
+    // If a model renders in a subnavigation mode in edit/view mode, it cannot
+    // render in index mode for the same use case/context
+    // XXX edit should go first.
+    'EnrollmentFlowSteps' => ['view'],
+    'HistoricPetitionViewer.HistoricPetitionViewers' => ['view']
+  ]
+];

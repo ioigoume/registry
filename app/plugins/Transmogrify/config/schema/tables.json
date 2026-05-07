@@ -880,7 +880,12 @@
             "authenticated_identifier": null,
             "reference_identifier": null,
             "petitioner_co_person_id": null,
-            "enrollee_co_person_id": null
+            "enrollee_co_person_id": null,
+            "co_invite_id": null,
+            "vetting_request_id": null,
+            "enrollee_token": null,
+            "petitioner_token": null,
+            "return_url": null
         },
         "dependencies": ["enrollment_flows", "external_identities", "person_roles", "people", "petitions"]
     },
@@ -928,7 +933,7 @@
         "fieldMap": {
             "status": "=P",
             "subject_model": "&mapToSubjectModel",
-            "subject_id": "&mapToSubjectId",
+            "subjectid": "&mapToSubjectId",
             "co_provisioning_target_id": "provisioning_target_id",
             "comment": "=Record Exported",
             "co_person_id": "person_id",
