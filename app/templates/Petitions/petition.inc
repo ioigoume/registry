@@ -323,7 +323,7 @@ if (!empty($vv_obj?->petitioner_person?->id)) {
       </div>
     </div>
     <div id="collapse-box-<?= $step->id ?>" class="petition-attrs collapse">
-      <h3 class="ef-step-plugin-title"><?= __d('information', 'enrollment.steps.plugin', $step->plugin) ?></h3>
+      <h3><?= $step->plugin ?></h3>
       <?= $this->cell($step->plugin, [$vv_obj->id], ['vv_obj' => $vv_obj, 'vv_step' => $step, 'viewVars' => $this->viewVars]) ?>
     </div>
   </li>

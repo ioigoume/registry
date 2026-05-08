@@ -2298,37 +2298,26 @@ ul#view_Petitions.form-list li.env-source-key-value-newgroup {
   margin-right: 1em;
 }
 .petition-attrs {
-  padding: 1.5rem;
+  padding: 0;
   box-shadow: inset 0 0 0.5rem 0 rgba(0,0,0,0.1);
-  border-top: 1px solid var(--cmg-color-bg-006);
-  word-break: break-word;
 }
 .petition-attrs h3 {
-  padding: 0 0 0.25rem;
-  margin: 1.5rem 0 0.5rem;
+  padding: 1rem 1rem 0;
+  margin: 0;
   font-size: 1.2em;
   font-weight: 600;
-  border-bottom: 1px solid var(--cmg-color-bg-005);
+  border-top: 1px solid var(--cmg-color-bg-006);
 }
-.petition-attrs h3.ef-step-plugin-title {
-  margin: 0;
-  border-bottom: none;
-}
-.petition-attrs h4.petition-attr-label {
+.petition-attrs h4 {
   font-size: 0.9em;
   margin: 0 0 0.25em;
 }
 .petition-attrs > ul {
-  padding: 0;
+  padding: 0 0 1rem;
   border-top: none;
-  margin-top: 1.5rem;
-}
-.petition-attrs h3 + ul {
-  margin-top: 1rem;
 }
 .petition-attrs > ul > li {
-  padding: 0;
-  margin-bottom: 1.5rem;
+  padding: 0.5rem 1rem;
   border: none;
   background-color: unset;
 }

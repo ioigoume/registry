@@ -106,7 +106,6 @@
   .petition-attrs > ul {
     columns: 2;
     column-rule: 1px solid var(--cmg-color-bg-005);
-    gap: 2.5rem;
   }
   .petition-attrs > ul > li {
     break-inside: avoid;
@@ -378,7 +377,7 @@
     gap: 2rem;
     align-items: center;
     text-align: left;
-    margin: 2rem 0 0.5rem;
+    margin: 1rem 0 0.5rem;
   }
   /* GENERAL */
   .table-container {
@@ -675,6 +674,11 @@
     padding: 0 2em;
     border: 1px solid var(--cmg-color-bg-006);
     border-radius: 1em;
+  }
+  /* PETITIONS */
+  .petition-key-value {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 }
 
