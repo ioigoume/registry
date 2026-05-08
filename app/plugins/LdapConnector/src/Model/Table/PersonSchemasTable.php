@@ -29,6 +29,9 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Lib\Enum\StatusEnum;
+use App\Model\Entity\Person;
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -47,6 +50,7 @@ class PersonSchemasTable extends Table {
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
+  use \LdapConnector\Lib\Traits\LdapSchemaProvisioningConfigTrait;
 
   /**
    * Perform Cake model initialization.
@@ -149,41 +153,52 @@ class PersonSchemasTable extends Table {
   }
 
   /**
-   * Hook to assemble the attributes for this specific schema.
+   * Hook to assemble LDAP attributes for the "person" objectclass (People only).
    *
-   * Implements the "person" objectclass attribute mapping:
-   * - cn: derived from the Person's primary name (prefer virtual full_name; fallback "." if missing/blank)
-   * - sn: derived from the Person's primary name family; fallback "." if missing/blank
-   * - userPassword: emits only SSHA passwords (password_type = "SH") as "{SSHA}{$hash}"
-   * - pwdAccountLockedTime: when Person status is Expired or Suspended, emits "000001010000Z"
+   * Mapping:
+   * - cn: derived from the Person's primary name (prefer full_name; fallback "." if blank/missing)
+   * - sn: derived from the Person's primary name family (fallback "." if blank/missing)
+   * - userPassword: exports only salted SHA1 hashes (password_type = "SH") as "{SSHA}{$hash}"
+   * - pwdAccountLockedTime: set to "000001010000Z" when Person status is Expired or Suspended;
+   *   on modify/rename, cleared with an empty array when not applicable
    *
-   * TODO:
-   * - v4 distinguished add vs modify and could emit empty arrays on modify to remove attributes
-   *   (eg clearing pwdAccountLockedTime). The v5 schema plugin signature does not provide the
-   *   operation context, so this method only emits attributes when it has values to set.
-   * - This method only returns attributes that are enabled for export (required OR export)
-   *   in the schema instance configuration.
+   * Example (modify):
+   * <code>
+   * [
+   *   'objectClass'          => ['person'],
+   *   'cn'                   => 'Robert Andrews',
+   *   'sn'                   => 'Andrews',
+   *   'userPassword'         => ['{SSHA}...'],
+   *   'pwdAccountLockedTime' => [],
+   * ]
+   * </code>
    *
-   * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
-   * @param string $className Name of the model being provisioned (eg: People, Groups).
-   * @param object $data Provisioned entity (Person or Group).
-   * @return array<string,mixed> Assembled attributes
+   * Notes:
+   * - When this schema contributes any attributes, it also ensures 'objectClass' includes
+   *   this schema's objectclass (eg 'person').
+   *
+   * @param ProvisioningTarget $provisioningTarget Provisioning target being processed.
+   * @param string $className Provisioned model name (eg: People, Groups).
+   * @param object $data Provisioned entity.
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
+   * @return array<string,mixed> LDAP attributes for this schema.
    * @throws \Throwable
    * @since COmanage Registry v5.3.0
    */
   public function assemblePluginAttributes(
     ProvisioningTarget $provisioningTarget,
     string $className,
-    object $data
+    object $data,
+    ?string $op = null
   ): array {
     $ret = [];
 
-    // Person schema only applies to People provisions
-    if ($className !== 'People' || !($data instanceof \App\Model\Entity\Person)) {
+    if ($className !== 'People' || !($data instanceof Person)) {
       return $ret;
     }
 
-    // Resolve per-schema attribute export config (required OR export)
+    $isModifyLike = ($op === 'modify' || $op === 'rename');
+
     $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
       $provisioningTarget,
       'LdapConnector.PersonSchemas',
@@ -192,51 +207,50 @@ class PersonSchemasTable extends Table {
 
     $cfgByAttr = $cfg['cfgByAttr'];
 
-    $cnEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['cn'] ?? null);
-    $snEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['sn'] ?? null);
-    $pwEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['userPassword'] ?? null);
-    $lockEnabled = $this->ldapSchemaAttributeEnabled($cfgByAttr['pwdAccountLockedTime'] ?? null);
+    $enabled = fn(?array $a): bool => $this->ldapSchemaAttributeEnabled($a);
+
+    $cnEnabled   = $enabled($cfgByAttr['cn'] ?? null);
+    $snEnabled   = $enabled($cfgByAttr['sn'] ?? null);
+    $pwEnabled   = $enabled($cfgByAttr['userPassword'] ?? null);
+    $lockEnabled = $enabled($cfgByAttr['pwdAccountLockedTime'] ?? null);
 
     if (!$cnEnabled && !$snEnabled && !$pwEnabled && !$lockEnabled) {
       return $ret;
     }
 
-    // 1) cn/sn from Primary Name (v4 used PrimaryName; sn must not be blank)
     $primaryName = $data->primary_name ?? null;
 
-    if (($cnEnabled || $snEnabled) && is_object($primaryName)) {
-      if ($cnEnabled) {
-        // Prefer virtual full_name if available
-        $cn = null;
+    if ($cnEnabled) {
+      $cn = '';
 
+      if (is_object($primaryName)) {
         if (isset($primaryName->full_name) && (string)$primaryName->full_name !== '') {
           $cn = (string)$primaryName->full_name;
         } else {
-          // Fallback: best-effort "given family"
           $given = !empty($primaryName->given) ? (string)$primaryName->given : '';
           $family = !empty($primaryName->family) ? (string)$primaryName->family : '';
           $cn = trim($given . ' ' . $family);
         }
-
-        $ret['cn'] = ($cn !== '' ? $cn : '.');
       }
 
-      if ($snEnabled) {
-        $sn = !empty($primaryName->family) ? (string)$primaryName->family : '.';
-        $ret['sn'] = ($sn !== '' ? $sn : '.');
-      }
-    } else {
-      // Fallback if PrimaryName is missing (keep required attrs valid)
-      if ($cnEnabled) {
-        $ret['cn'] = '.';
-      }
-      if ($snEnabled) {
-        $ret['sn'] = '.';
-      }
+      $ret['cn'] = ($cn !== '' ? $cn : '.');
     }
 
-    // 2) userPassword from Password records (v4 emitted only SSHA; skip others)
+    if ($snEnabled) {
+      $sn = '';
+
+      if (is_object($primaryName) && isset($primaryName->family)) {
+        $sn = (string)$primaryName->family;
+      }
+
+      $ret['sn'] = ($sn !== '' ? $sn : '.');
+    }
+
     if ($pwEnabled) {
+      if ($isModifyLike) {
+        $ret['userPassword'] = [];
+      }
+
       $values = [];
 
       foreach (($data->passwords ?? []) as $p) {
@@ -247,33 +261,39 @@ class PersonSchemasTable extends Table {
         $ptype = (string)($p->password_type ?? '');
         $pval  = (string)($p->password ?? '');
 
-        // Legacy parity: only Salted SHA1
         if ($ptype === 'SH' && $pval !== '') {
           $values[] = '{SSHA}' . $pval;
         }
       }
 
-      $values = array_values(array_unique($values));
+      $values = array_values(array_unique(array_filter($values, static fn($v) => $v !== '')));
 
       if (!empty($values)) {
         $ret['userPassword'] = $values;
+      } elseif (!$isModifyLike) {
+        unset($ret['userPassword']);
       }
     }
 
-    // 3) pwdAccountLockedTime (legacy: set sentinel for Expired or Suspended)
     if ($lockEnabled) {
       $status = (string)($data->status ?? '');
 
-      if ($status === \App\Lib\Enum\StatusEnum::Expired || $status === \App\Lib\Enum\StatusEnum::Suspended) {
+      $isLocked = (
+        $status === StatusEnum::Expired
+        || $status === StatusEnum::Suspended
+      );
+
+      if ($isLocked) {
         $ret['pwdAccountLockedTime'] = '000001010000Z';
+      } elseif ($isModifyLike) {
+        $ret['pwdAccountLockedTime'] = [];
       }
-      // NOTE: v4 would emit [] on modify to remove; v5 plugin signature does not
-      // indicate modify vs add, so we only emit when it should be present.
     }
+
+    $this->ensureSchemaObjectClass($ret);
 
     return $ret;
   }
-
 
   /**
    * Default validation rules.

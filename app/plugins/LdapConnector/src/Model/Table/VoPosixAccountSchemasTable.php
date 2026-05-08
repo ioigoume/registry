@@ -31,6 +31,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -155,17 +156,32 @@ class VoPosixAccountSchemasTable extends Table {
   }
 
   /**
-   * Hook to assemble the attributes for this specific schema.
+   * Hook to assemble LDAP attributes for this schema.
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   * This method is called during provisioning while building the outbound LDAP
+   * attribute set for an entry. Schema-specific implementations should:
+   * - return only attributes that are enabled for export in the schema instance
+   *   configuration (required OR export),
+   * - optionally emit empty arrays (`attr => []`) on modify/rename to request
+   *   attribute removal (deletion semantics depend on the caller).
+   *
+   * Stub behavior:
+   * - Returns an empty array (no attributes contributed by this schema).
+   *
+   * @param ProvisioningTarget $provisioningTarget Provisioning target being processed.
+   * @param string $className Provisioned model name (eg: People, Groups).
+   * @param object $data Provisioned entity (eg: Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
+   * @return array<string,mixed> LDAP attributes contributed by this schema.
    * @throws \Throwable
-   * @since  COmanage Registry v5.3.0
+   * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
-    // TODO: implement mapping once the provisioning payload shape for voPosixAccount
-    // is confirmed (voPosixAccountUidNumber, voPosixAccountGidNumber, etc. sources).
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data,
+    ?string $op = null
+  ): array {
     return [];
   }
 

@@ -29,6 +29,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -145,86 +146,33 @@ class VoPosixGroupSchemasTable extends Table {
   }
 
   /**
-   * Hook to assemble the attributes for this specific schema.
+   * Hook to assemble LDAP attributes for this schema.
    *
-   * This method is expected to be called with provisioning data that includes a group context.
-   * It performs best-effort mapping:
-   * - cn: from group name
-   * - voPosixAccountGidNumber: from available gid number (if provisioning pipeline provides it)
-   * - memberUid: from available member UID values (if provisioning pipeline provides them)
+   * This method is called during provisioning while building the outbound LDAP
+   * attribute set for an entry. Schema-specific implementations should:
+   * - return only attributes that are enabled for export in the schema instance
+   *   configuration (required OR export),
+   * - optionally emit empty arrays (`attr => []`) on modify/rename to request
+   *   attribute removal (deletion semantics depend on the caller).
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   * Stub behavior:
+   * - Returns an empty array (no attributes contributed by this schema).
+   *
+   * @param ProvisioningTarget $provisioningTarget Provisioning target being processed.
+   * @param string $className Provisioned model name (eg: People, Groups).
+   * @param object $data Provisioned entity (eg: Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
+   * @return array<string,mixed> LDAP attributes contributed by this schema.
    * @throws \Throwable
-   * @since  COmanage Registry v5.3.0
+   * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array {
-    $attributes = [];
-
-    // This schema is for group objects; if we don't have a group context, do nothing.
-    if (empty($provisioningData['CoGroup']['id'])) {
-      return $attributes;
-    }
-
-    // cn
-    if (!empty($configuredAttributes['cn'])) {
-      if (!empty($provisioningData['CoGroup']['name'])) {
-        $attributes['cn'][] = $provisioningData['CoGroup']['name'];
-      } elseif (!empty($provisioningData['CoGroup']['description'])) {
-        $attributes['cn'][] = $provisioningData['CoGroup']['description'];
-      } else {
-        $attributes['cn'][] = '.';
-      }
-    }
-
-    // voPosixAccountGidNumber (best-effort; depends on what the provisioning pipeline provides)
-    if (!empty($configuredAttributes['voPosixAccountGidNumber'])) {
-      if (!empty($provisioningData['VoPosixGroup']['voPosixAccountGidNumber'])
-        && is_array($provisioningData['VoPosixGroup']['voPosixAccountGidNumber'])) {
-        foreach ($provisioningData['VoPosixGroup']['voPosixAccountGidNumber'] as $gid) {
-          if ($gid !== null && $gid !== '') {
-            $attributes['voPosixAccountGidNumber'][] = (string)$gid;
-          }
-        }
-      } elseif (isset($provisioningData['VoPosixGroup']['gidNumber'])) {
-        $attributes['voPosixAccountGidNumber'][] = (string)$provisioningData['VoPosixGroup']['gidNumber'];
-      } elseif (isset($provisioningData['CoGroup']['gidNumber'])) {
-        $attributes['voPosixAccountGidNumber'][] = (string)$provisioningData['CoGroup']['gidNumber'];
-      }
-    }
-
-    // memberUid (best-effort; depends on what the provisioning pipeline provides)
-    if (!empty($configuredAttributes['memberUid'])) {
-      if (!empty($provisioningData['VoPosixGroup']['memberUid']) && is_array($provisioningData['VoPosixGroup']['memberUid'])) {
-        foreach ($provisioningData['VoPosixGroup']['memberUid'] as $uid) {
-          if ($uid !== null && $uid !== '') {
-            $attributes['memberUid'][] = (string)$uid;
-          }
-        }
-      } elseif (!empty($provisioningData['CoGroupMemberUid']) && is_array($provisioningData['CoGroupMemberUid'])) {
-        foreach ($provisioningData['CoGroupMemberUid'] as $uid) {
-          if ($uid !== null && $uid !== '') {
-            $attributes['memberUid'][] = (string)$uid;
-          }
-        }
-      }
-    }
-
-    // Normalize: de-duplicate and drop empties for multi-valued attributes
-    foreach (['cn', 'voPosixAccountGidNumber', 'memberUid'] as $attr) {
-      if (!empty($attributes[$attr]) && is_array($attributes[$attr])) {
-        $attributes[$attr] = array_values(array_unique(array_filter(
-          $attributes[$attr],
-          static fn($x) => $x !== null && $x !== ''
-        )));
-        if (empty($attributes[$attr])) {
-          unset($attributes[$attr]);
-        }
-      }
-    }
-
-    return $attributes;
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data,
+    ?string $op = null
+  ): array {
+    return [];
   }
 
   /**

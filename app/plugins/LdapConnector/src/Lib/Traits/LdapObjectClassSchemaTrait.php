@@ -44,6 +44,41 @@ trait LdapObjectClassSchemaTrait
   abstract public function ldapObjectClass(): string;
 
   /**
+   * Ensure 'objectClass' includes this schema's objectclass when this schema emitted attributes.
+   *
+   * This helper is intended to be called at the end of assemblePluginAttributes() implementations.
+   * It mutates the provided $ret array by reference.
+   *
+   * @param array<string,mixed> $ret Assembled attributes (mutated in-place)
+   * @return void
+   * @throws \LogicException|\Throwable If ldapObjectClass() returns an empty string
+   * @since COmanage Registry v5.3.0
+   */
+  protected function ensureSchemaObjectClass(array &$ret): void
+  {
+    if (empty($ret)) {
+      return;
+    }
+
+    $oc = $this->ldapObjectClass();
+    if ($oc === '') {
+      throw new \LogicException('ldapObjectClass() must not return an empty string');
+    }
+
+    if (!array_key_exists('objectClass', $ret)) {
+      $ret['objectClass'] = [$oc];
+      return;
+    }
+
+    if (is_array($ret['objectClass'])) {
+      $ret['objectClass'] = array_values(array_unique(array_merge($ret['objectClass'], [$oc])));
+      return;
+    }
+
+    $ret['objectClass'] = array_values(array_unique([(string)$ret['objectClass'], $oc]));
+  }
+
+  /**
    * Build a contain() clause that loads LdapSchemas and filters its LdapSchemaAttributes
    * to only the objectclass owned by the implementing schema table.
    *

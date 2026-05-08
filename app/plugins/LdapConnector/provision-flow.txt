@@ -1,0 +1,69 @@
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 1) Trigger                                                                  │
+│    Provisioning Engine → provision(target, "People", JohnDoe, eligibility)  │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────── Intent / Assembly ───────────────────────────┐
+│ 2) Guard & load basic config                                                │
+│    - validate eligibility + target wiring                                   │
+│    - load LDAP server config (baseDNs, etc)                                 │
+│                                                                             │
+│ 3) DN Resolution                                                            │
+│    - oldDn = previously provisioned DN (maybe null)                         │
+│    - newDn = computed/assigned DN for John Doe                              │
+│                                                                             │
+│ 4) Decide opHint (ASSEMBLY ONLY)                                            │
+│    - Deleted → (handled as delete later)                                    │
+│    - else if oldDn != newDn → opHint="rename"                               │
+│    - else → opHint="modify"                                                 │
+│                                                                             │
+│ 5) Assemble Desired LDAP Attributes  (THIS IS THE SCHEMA ITERATION)         │
+│                                                                             │
+│    5.1) Determine schema instances for this provisioner                      │
+│         schemas = [Schema1, Schema2, ...]  (available to the target)        │
+│                                                                             │
+│    5.2) Filter enabled schemas                                               │
+│         enabledSchemas = schemas where schema.status == Active               │
+│                                                                             │
+│    5.3) For each enabled schema, do:                                        │
+│         ┌───────────────────────────────────────────────────────────────┐   │
+│         │ For schema S in enabledSchemas:                               │   │
+│         │   a) Load attribute-level config for S + objectclass          │   │
+│         │      cfgByAttr = { attrName -> {required, export, type_id...}}│   │
+│         │                                                               │   │
+│         │   b) For each attribute A in S:                                │   │
+│         │      - if A is NOT enabled (required/export false) → OMIT      │   │
+│         │      - else attempt to compute values from John Doe            │   │
+│         │                                                               │   │
+│         │   c) Apply omit vs clear rules (key distinction):              │   │
+│         │      - On "add": if no values → OMIT attribute entirely        │   │
+│         │      - On "modify/rename" (opHint):                            │   │
+│         │           if attribute is enabled but has no values → CLEAR    │   │
+│         │           (represent as empty list / removal request)          │   │
+│         │                                                               │   │
+│         │   d) Return schemaContribution = {attr => value(s), ...}       │   │
+│         └───────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│    5.4) Merge contributions from all enabled schemas                         │
+│         - if same attr appears multiple times:                              │
+│             * array+array → merge + dedupe                                  │
+│             * scalar involved → last-one-wins (by schema order)             │
+│                                                                             │
+│    Output of Step 5: desiredAttributes (single merged LDAP attribute map)    │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────── Execution (LDAP) ─────────────────────────────┐
+│ 6) Apply Provisioning Plan (LDAP verbs chosen here, with fallbacks)          │
+│    Inputs: oldDn, newDn, desiredAttributes                                   │
+│    - bind                                                                    │
+│    - if delete requested → delete                                            │
+│    - else:                                                                   │
+│        try modify(newDn) → if missing → add(newDn)                           │
+│        if rename needed → rename(oldDn→newDn) then modify(newDn)             │
+│        if add but exists → modify(newDn)                                     │
+│    Output: executedAction ∈ {add, modify, rename, delete, noop}              │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│ 7) Return result                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘

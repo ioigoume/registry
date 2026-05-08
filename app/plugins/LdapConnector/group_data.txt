@@ -1,0 +1,179 @@
+App\Model\Entity\Group Object
+(
+    [id] => 57
+    [co_id] => 2
+    [cou_id] =>
+    [owners_group_id] => 58
+    [group_id] =>
+    [name] => A+ Parkour Club
+    [description] => we like to jump over things
+    [open] => 1
+    [status] => A
+    [group_type] => S
+    [nesting_mode_all] =>
+    [created] => Cake\I18n\DateTime Object
+        (
+            [date] => 2025-09-09 15:53:54.000000
+            [timezone_type] => 3
+            [timezone] => UTC
+        )
+
+    [modified] => Cake\I18n\DateTime Object
+        (
+            [date] => 2026-03-15 14:35:43.000000
+            [timezone_type] => 3
+            [timezone] => UTC
+        )
+
+    [revision] => 4
+    [deleted] =>
+    [actor_identifier] =>
+    [parent_id] =>
+    [uuid] => 0b3c73d0-78f0-4c9c-851b-144040d736f0
+    [cri] =>
+    [do_not_clone] =>
+    [lft] => 57
+    [rght] => 58
+    [identifiers] => Array
+        (
+        )
+
+    [group_members] => Array
+        (
+            [0] => App\Model\Entity\GroupMember Object
+                (
+                    [id] => 703
+                    [group_id] => 57
+                    [person_id] => 134
+                    [group_nesting_id] =>
+                    [group_member_id] =>
+                    [valid_from] =>
+                    [valid_through] =>
+                    [created] => Cake\I18n\DateTime Object
+                        (
+                            [date] => 2025-09-09 16:03:08.000000
+                            [timezone_type] => 3
+                            [timezone] => UTC
+                        )
+
+                    [modified] => Cake\I18n\DateTime Object
+                        (
+                            [date] => 2025-09-09 16:03:08.000000
+                            [timezone_type] => 3
+                            [timezone] => UTC
+                        )
+
+                    [revision] => 0
+                    [deleted] =>
+                    [actor_identifier] => 109772674973166364529@google.com
+                    [[new]] =>
+                    [[accessible]] => Array
+                        (
+                            [*] => 1
+                            [id] =>
+                            [slug] =>
+                        )
+
+                    [[dirty]] => Array
+                        (
+                        )
+
+                    [[original]] => Array
+                        (
+                        )
+
+                    [[originalFields]] => Array
+                        (
+                            [0] => id
+                            [1] => group_id
+                            [2] => person_id
+                            [3] => group_nesting_id
+                            [4] => group_member_id
+                            [5] => valid_from
+                            [6] => valid_through
+                            [7] => created
+                            [8] => modified
+                            [9] => revision
+                            [10] => deleted
+                            [11] => actor_identifier
+                        )
+
+                    [[virtual]] => Array
+                        (
+                        )
+
+                    [[hasErrors]] =>
+                    [[errors]] => Array
+                        (
+                        )
+
+                    [[invalid]] => Array
+                        (
+                        )
+
+                    [[repository]] => GroupMembers
+                )
+
+        )
+
+    [[new]] =>
+    [[accessible]] => Array
+        (
+            [*] => 1
+            [id] =>
+            [slug] =>
+        )
+
+    [[dirty]] => Array
+        (
+            [group_members] => 1
+            [identifiers] => 1
+        )
+
+    [[original]] => Array
+        (
+        )
+
+    [[originalFields]] => Array
+        (
+            [0] => id
+            [1] => co_id
+            [2] => cou_id
+            [3] => owners_group_id
+            [4] => group_id
+            [5] => name
+            [6] => description
+            [7] => open
+            [8] => status
+            [9] => group_type
+            [10] => nesting_mode_all
+            [11] => created
+            [12] => modified
+            [13] => revision
+            [14] => deleted
+            [15] => actor_identifier
+            [16] => parent_id
+            [17] => uuid
+            [18] => cri
+            [19] => do_not_clone
+            [20] => lft
+            [21] => rght
+            [22] => identifiers
+            [23] => group_members
+        )
+
+    [[virtual]] => Array
+        (
+        )
+
+    [[hasErrors]] =>
+    [[errors]] => Array
+        (
+        )
+
+    [[invalid]] => Array
+        (
+        )
+
+    [[repository]] => Groups
+)

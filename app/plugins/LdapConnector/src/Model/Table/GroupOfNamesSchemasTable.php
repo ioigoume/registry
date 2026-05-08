@@ -29,13 +29,13 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\Group;
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
-use Cake\Validation\Validator;
-use App\Model\Entity\ProvisioningTarget;
 use Cake\ORM\TableRegistry;
-use App\Model\Entity\Group;
+use Cake\Validation\Validator;
 
 class GroupOfNamesSchemasTable extends Table {
   use \App\Lib\Traits\AutoViewVarsTrait;
@@ -156,20 +156,39 @@ class GroupOfNamesSchemasTable extends Table {
    * Hook to assemble the attributes for this specific schema.
    *
    * Best-effort mapping for groupOfNames (Groups only):
+   * - objectClass: Always emitted when this schema contributes any attributes; includes this schema's objectclass.
    * - cn: Group name (fallback: description, then ".")
    * - description: Group description
-   * - member: Member DNs (resolved from LdapProvisionerDns for each member person_id)
+   * - member: Member DNs (resolved from LdapProvisionerDns for each active+valid member person_id)
    * - owner: Owner DNs (best-effort; from $group->group_owners if present, else from owners_group_id membership)
+   *
+   * Example return value (for a Group provision):
+   *
+   * [
+   *   'objectClass'  => ['groupOfNames'],
+   *   'cn'           => 'A+ Parkour Club',
+   *   'description'  => 'we like to jump over things',
+   *   'member'       => [
+   *     'uid=rob,ou=people,dc=example,dc=org',
+   *     'uid=alice,ou=people,dc=example,dc=org',
+   *   ],
+   *   'owner'        => [
+   *     'uid=rob,ou=people,dc=example,dc=org'
+   *   ]
+   * ]
    *
    * Notes:
    * - This method only returns attributes that are enabled for export (required OR export)
    *   in the schema instance configuration.
-   * - groupOfNames "member" is operationally required by many LDAP servers; if member is enabled
-   *   but no member DNs can be resolved, this method returns [] (so this schema contributes nothing).
+   * - For parity with v4, group membership is re-evaluated as "active+valid" at assembly time
+   *   (People.status in {Active, GracePeriod}, validity window on GroupMembers).
+   * - If member is enabled but no member DNs can be resolved, this method throws UnderflowException('member')
+   *   (matching v4 groupOfNames behavior).
    *
    * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
    * @param string $className Name of the model being provisioned (eg: People, Groups).
    * @param object $data Provisioned entity (Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
    * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
    * @since COmanage Registry v5.3.0
@@ -177,7 +196,8 @@ class GroupOfNamesSchemasTable extends Table {
   public function assemblePluginAttributes(
     ProvisioningTarget $provisioningTarget,
     string $className,
-    object $data
+    object $data,
+    ?string $op = null
   ): array {
     $ret = [];
 
@@ -267,7 +287,7 @@ class GroupOfNamesSchemasTable extends Table {
       $ret['member'] = $dns;
     }
 
-    // owner (optional; omit entirely if empty, matching legacy semantics of "no empty owner list on add")
+    // owner
     if ($ownerEnabled) {
       $ownerDns = [];
 
@@ -316,9 +336,18 @@ class GroupOfNamesSchemasTable extends Table {
       $ownerDns = array_values(array_unique(array_filter($ownerDns, static fn($v) => $v !== '')));
 
       if (!empty($ownerDns)) {
+        // Normal case: emit owner DNs
         $ret['owner'] = $ownerDns;
+      } else {
+        // v4 parity: on modify/rename, emit an empty list to clear any previous owner attribute;
+        // on add, omit owner entirely.
+        if ($op === 'modify' || $op === 'rename') {
+          $ret['owner'] = [];
+        }
       }
     }
+
+    $this->ensureSchemaObjectClass($ret);
 
     return $ret;
   }

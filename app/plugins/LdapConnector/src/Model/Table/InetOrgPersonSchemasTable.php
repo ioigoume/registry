@@ -29,6 +29,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -49,6 +50,7 @@ class InetOrgPersonSchemasTable extends Table
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
   use \LdapConnector\Lib\Traits\LdapObjectClassSchemaTrait;
+  use \LdapConnector\Lib\Traits\LdapSchemaProvisioningConfigTrait;
 
   /**
    * Perform Cake model initialization.
@@ -254,30 +256,83 @@ class InetOrgPersonSchemasTable extends Table
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   * Implements legacy/v4 parity for inetOrgPerson attribute mapping (People only):
+   * This method is invoked by {@see \LdapConnector\Model\Table\LdapProvisionersTable}
+   * while building the LDAP attribute set for an entry. It returns a plain PHP array
+   * suitable for passing to {@see \CoreServer\Model\Table\LdapServersTable::addEntry()}
+   * / {@see \CoreServer\Model\Table\LdapServersTable::modReplace()}.
    *
-   * - givenName: from the Person's primary name "given" (v4 used PrimaryName)
-   * - displayName: from the first matching Name record (preferred/typed) rendered as a CN-style string
-   * - o: from Person Roles organization values (best-effort; v4 used CoPersonRole.o)
-   * - labeledURI: from Url records; if a description is present, append as "URL DESCRIPTION" (v4 behavior)
-   * - mail: from EmailAddress records
-   * - mobile: from TelephoneNumber records of the configured type (mobile)
-   * - employeeNumber: from Identifier of the configured type (default: eppn)
-   * - employeeType: from Person Role affiliation (best-effort; v4 used CoPersonRole.affiliation)
-   * - roomNumber: from Address.room (grouping "address", best-effort across contained addresses)
-   * - uid: from Identifier of the configured type (default: uid); if use_org_value is enabled, prefers
-   *   organizational identity identifiers when available (best-effort)
+   * Operation semantics (v4 parity):
+   * - On {@see $op} = 'add': emit only attributes with values.
+   * - On {@see $op} = 'modify' or 'rename': if an attribute is enabled for export but
+   *   cannot be populated, emit an empty array (`attr => []`) to request removal of
+   *   any previously provisioned values (matching v4 "mod_replace clears with []").
    *
-   * Notes / parity caveat:
-   * - v4 distinguished add vs modify and could emit empty arrays on modify to remove attributes; the v5
-   *   schema plugin signature does not include operation context, so this method only emits attributes
-   *   when it has values to set.
-   * - This method only returns attributes that are enabled for export (required OR export) in the
-   *   schema instance configuration.
+   * Mapping summary (People only, inetOrgPerson):
+   * - givenName:
+   *   - From the Person's primary name `given` (v4 used PrimaryName.given).
+   * - displayName:
+   *   - From the first matching Name record by configured type_id (fallback: primary name),
+   *     rendered as a CN-like string (see renderName()).
+   * - o:
+   *   - Best-effort from contained Person Roles `organization` values.
+   * - labeledURI:
+   *   - From contained Url records of configured type_id; if a description is present,
+   *     append as "URL DESCRIPTION" (v4 behavior).
+   * - mail:
+   *   - From contained EmailAddress records of configured type_id.
+   * - mobile:
+   *   - From contained TelephoneNumber records of configured type_id, searched on the
+   *     Person and then on each contained Person Role.
+   * - employeeNumber:
+   *   - From the first matching Identifier record of configured type_id (single-valued).
+   * - employeeType:
+   *   - Best-effort from contained Person Role affiliation_type->value (unmapped).
+   * - roomNumber:
+   *   - Best-effort from contained Address.room values (Person then Roles), filtered by
+   *     configured/default address type (grouping semantics).
+   * - uid:
+   *   - From Identifier records of configured type_id; if use_org_value is enabled and
+   *     organizational identities are contained, prefer org identity identifiers first.
+   *
+   * Example (typical add):
+   * <code>
+   * [
+   *   'objectClass'    => ['inetOrgPerson'],
+   *   'givenName'      => ['Robert'],
+   *   'displayName'    => 'Robert Andrews',
+   *   'o'              => ['Example University'],
+   *   'mail'           => ['robert.andrews@example.org'],
+   *   'mobile'         => ['+1 555 0100'],
+   *   'employeeNumber' => 'robert.andrews@example.org',
+   *   'employeeType'   => ['staff'],
+   *   'roomNumber'     => ['Bldg 1, Room 203'],
+   *   'labeledURI'     => ['https://example.org/profile/ra Profile'],
+   *   'uid'            => ['randrews']
+   * ]
+   * </code>
+   *
+   * Example (modify/rename where some values are now absent and must be cleared):
+   * <code>
+   * [
+   *   'objectClass' => ['inetOrgPerson'],
+   *   'mobile'      => [],
+   *   'roomNumber'  => [],
+   *   'labeledURI'  => []
+   * ]
+   * </code>
+   *
+   * Notes:
+   * - This method only returns attributes that are enabled for export (required OR export)
+   *   in the schema instance configuration (ldap_schema_attributes rows).
+   * - When this schema contributes any attributes, it also ensures 'objectClass' includes
+   *   this schema's objectclass (eg 'inetOrgPerson').
+   * - Value normalization/deduplication is performed conservatively here (array_unique);
+   *   deeper normalization is handled by the LDAP server and/or upstream provisioning rules.
    *
    * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
    * @param string $className Name of the model being provisioned (eg: People, Groups).
    * @param object $data Provisioned entity (Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
    * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
    * @since COmanage Registry v5.3.0
@@ -285,7 +340,8 @@ class InetOrgPersonSchemasTable extends Table
   public function assemblePluginAttributes(
     ProvisioningTarget $provisioningTarget,
     string $className,
-    object $data
+    object $data,
+    ?string $op = null
   ): array {
     $ret = [];
 
@@ -293,6 +349,8 @@ class InetOrgPersonSchemasTable extends Table
     if ($className !== 'People' || !($data instanceof \App\Model\Entity\Person)) {
       return $ret;
     }
+
+    $isModifyLike = ($op === 'modify' || $op === 'rename');
 
     // Resolve per-schema attribute export config (required OR export)
     $cfg = $this->resolveSchemaAttributeConfigForProvisioningTarget(
@@ -303,16 +361,16 @@ class InetOrgPersonSchemasTable extends Table
 
     $cfgByAttr = $cfg['cfgByAttr'];
 
-    $givenNameEnabled     = $this->ldapSchemaAttributeEnabled($cfgByAttr['givenName'] ?? null);
-    $displayNameEnabled   = $this->ldapSchemaAttributeEnabled($cfgByAttr['displayName'] ?? null);
-    $oEnabled             = $this->ldapSchemaAttributeEnabled($cfgByAttr['o'] ?? null);
-    $labeledUriEnabled    = $this->ldapSchemaAttributeEnabled($cfgByAttr['labeledURI'] ?? null);
-    $mailEnabled          = $this->ldapSchemaAttributeEnabled($cfgByAttr['mail'] ?? null);
-    $mobileEnabled        = $this->ldapSchemaAttributeEnabled($cfgByAttr['mobile'] ?? null);
-    $employeeNumberEnabled= $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeNumber'] ?? null);
-    $employeeTypeEnabled  = $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeType'] ?? null);
-    $roomNumberEnabled    = $this->ldapSchemaAttributeEnabled($cfgByAttr['roomNumber'] ?? null);
-    $uidEnabled           = $this->ldapSchemaAttributeEnabled($cfgByAttr['uid'] ?? null);
+    $givenNameEnabled      = $this->ldapSchemaAttributeEnabled($cfgByAttr['givenName'] ?? null);
+    $displayNameEnabled    = $this->ldapSchemaAttributeEnabled($cfgByAttr['displayName'] ?? null);
+    $oEnabled              = $this->ldapSchemaAttributeEnabled($cfgByAttr['o'] ?? null);
+    $labeledUriEnabled     = $this->ldapSchemaAttributeEnabled($cfgByAttr['labeledURI'] ?? null);
+    $mailEnabled           = $this->ldapSchemaAttributeEnabled($cfgByAttr['mail'] ?? null);
+    $mobileEnabled         = $this->ldapSchemaAttributeEnabled($cfgByAttr['mobile'] ?? null);
+    $employeeNumberEnabled = $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeNumber'] ?? null);
+    $employeeTypeEnabled   = $this->ldapSchemaAttributeEnabled($cfgByAttr['employeeType'] ?? null);
+    $roomNumberEnabled     = $this->ldapSchemaAttributeEnabled($cfgByAttr['roomNumber'] ?? null);
+    $uidEnabled            = $this->ldapSchemaAttributeEnabled($cfgByAttr['uid'] ?? null);
 
     if (
       !$givenNameEnabled
@@ -334,9 +392,11 @@ class InetOrgPersonSchemasTable extends Table
     // givenName (v4: from PrimaryName->given)
     if ($givenNameEnabled) {
       $primaryName = $data->primary_name ?? null;
+
       if (is_object($primaryName) && !empty($primaryName->given)) {
-        // Keep as multi-valued in v5 schema metadata, but v4 effectively emitted one.
         $ret['givenName'] = [(string)$primaryName->given];
+      } elseif ($isModifyLike) {
+        $ret['givenName'] = [];
       }
     }
 
@@ -373,7 +433,14 @@ class InetOrgPersonSchemasTable extends Table
       }
 
       if ($chosen !== null) {
-        $ret['displayName'] = $this->renderName($chosen);
+        $rendered = $this->renderName($chosen);
+        if ($rendered !== '') {
+          $ret['displayName'] = $rendered;
+        } elseif ($isModifyLike) {
+          $ret['displayName'] = [];
+        }
+      } elseif ($isModifyLike) {
+        $ret['displayName'] = [];
       }
     }
 
@@ -392,9 +459,12 @@ class InetOrgPersonSchemasTable extends Table
         }
       }
 
-      $vals = array_values(array_unique($vals));
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['o'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['o'] = [];
       }
     }
 
@@ -424,15 +494,20 @@ class InetOrgPersonSchemasTable extends Table
         $v = (string)$u->url;
 
         if (!empty($u->description)) {
-          $v .= ' ' . $u->description;
+          $v .= ' ' . (string)$u->description;
         }
 
-        $vals[] = $v;
+        if ($v !== '') {
+          $vals[] = $v;
+        }
       }
 
       $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['labeledURI'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['labeledURI'] = [];
       }
     }
 
@@ -462,9 +537,12 @@ class InetOrgPersonSchemasTable extends Table
         $vals[] = (string)$em->mail;
       }
 
-      $vals = array_values(array_unique($vals));
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['mail'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['mail'] = [];
       }
     }
 
@@ -505,9 +583,12 @@ class InetOrgPersonSchemasTable extends Table
         $consumeTelList((array)($pr->telephone_numbers ?? []));
       }
 
-      $vals = array_values(array_unique($vals));
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['mobile'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['mobile'] = [];
       }
     }
 
@@ -540,6 +621,8 @@ class InetOrgPersonSchemasTable extends Table
 
       if ($val !== null && $val !== '') {
         $ret['employeeNumber'] = $val;
+      } elseif ($isModifyLike) {
+        $ret['employeeNumber'] = [];
       }
     }
 
@@ -552,10 +635,11 @@ class InetOrgPersonSchemasTable extends Table
           continue;
         }
 
-        // Best-effort: use contained affiliation_type->value when present
         $v = null;
 
-        if (!empty($pr->affiliation_type) && is_object($pr->affiliation_type) && !empty($pr->affiliation_type->value)) {
+        if (!empty($pr->affiliation_type)
+          && is_object($pr->affiliation_type)
+          && !empty($pr->affiliation_type->value)) {
           $v = (string)$pr->affiliation_type->value;
         }
 
@@ -564,9 +648,12 @@ class InetOrgPersonSchemasTable extends Table
         }
       }
 
-      $vals = array_values(array_unique($vals));
+      $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['employeeType'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['employeeType'] = [];
       }
     }
 
@@ -605,8 +692,11 @@ class InetOrgPersonSchemasTable extends Table
       }
 
       $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['roomNumber'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['roomNumber'] = [];
       }
     }
 
@@ -641,7 +731,6 @@ class InetOrgPersonSchemasTable extends Table
       };
 
       if ($useOrgValue) {
-        // Best-effort: if organizational identities are contained, prefer them
         foreach (($data->org_identity_links ?? []) as $lnk) {
           if (!is_object($lnk) || empty($lnk->org_identity) || !is_object($lnk->org_identity)) {
             continue;
@@ -650,16 +739,20 @@ class InetOrgPersonSchemasTable extends Table
         }
       }
 
-      // Fallback to Person identifiers
       if (empty($vals)) {
         $consumeIdentifierList((array)($data->identifiers ?? []));
       }
 
       $vals = array_values(array_unique(array_filter($vals, static fn($v) => $v !== '')));
+
       if (!empty($vals)) {
         $ret['uid'] = $vals;
+      } elseif ($isModifyLike) {
+        $ret['uid'] = [];
       }
     }
+
+    $this->ensureSchemaObjectClass($ret);
 
     return $ret;
   }

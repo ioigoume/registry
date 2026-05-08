@@ -169,25 +169,32 @@ class EduMemberSchemasTable extends Table {
   /**
    * Hook to assemble the attributes for this specific schema.
    *
-   *  Example return values:
+   * Example return values:
    *
-   *  - For a Person provision (className = "People"):
-   *    [
-   *      'isMemberOf' => ['CO:members:active', 'CO:members:all']
-   *    ]
+   * - For a Person provision (className = "People"):
+   *   [
+   *     'objectClass' => ['eduMember'],
+   *     'isMemberOf'  => ['CO:members:active', 'CO:members:all']
+   *   ]
    *
-   *  - For a Group provision (className = "Groups"):
-   *    [
-   *      'hasMember' => ['alice', 'bob', 'carol']
-   *    ]
+   * - For a Group provision (className = "Groups"):
+   *   [
+   *     'objectClass' => ['eduMember'],
+   *     'hasMember'   => ['alice', 'bob', 'carol']
+   *   ]
    *
-   *  - If no attributes are enabled/exported for this schema instance, or the current
-   *    entity does not match the supported model for an attribute:
-   *    []
+   * - If no attributes are enabled/exported for this schema instance, or the current
+   *   entity does not match the supported model for an attribute:
+   *   []
+   *
+   * Notes:
+   * - When this schema contributes any attributes, it also ensures 'objectClass' includes
+   *   this schema's objectclass (eg 'eduMember').
    *
    * @param ProvisioningTarget $provisioningTarget The provisioning target being processed.
    * @param string $className Name of the model being provisioned (eg: People, Groups).
    * @param object $data Provisioned entity (Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
    * @return array<string,mixed> Assembled attributes
    * @throws \Throwable
    * @since  COmanage Registry v5.3.0
@@ -195,7 +202,8 @@ class EduMemberSchemasTable extends Table {
   public function assemblePluginAttributes(
     ProvisioningTarget $provisioningTarget,
     string $className,
-    object $data
+    object $data,
+    ?string $op = null
   ): array {
     $ret = [];
 
@@ -297,8 +305,13 @@ class EduMemberSchemasTable extends Table {
 
       if (!empty($values)) {
         $ret['hasMember'] = $values;
+      } elseif ($op === 'modify' || $op === 'rename') {
+        // v4 parity: on modify/rename, emit an empty list to clear any previous values
+        $ret['hasMember'] = [];
       }
     }
+
+    $this->ensureSchemaObjectClass($ret);
 
     return $ret;
   }

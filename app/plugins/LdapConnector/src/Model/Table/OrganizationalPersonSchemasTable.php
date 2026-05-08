@@ -29,6 +29,7 @@ declare(strict_types=1);
 
 namespace LdapConnector\Model\Table;
 
+use App\Model\Entity\ProvisioningTarget;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\RulesChecker;
 use Cake\ORM\Table;
@@ -202,123 +203,33 @@ class OrganizationalPersonSchemasTable extends Table
   }
 
   /**
-   * Hook to assemble the attributes for this specific schema.
+   * Hook to assemble LDAP attributes for this schema.
    *
-   * Notes:
-   * - Default types are resolved via Types->getTypeId() (database-backed), not enums.
-   * - This implementation is intentionally conservative: it only maps what is clearly
-   *   represented in provisioning data without inventing new joins.
+   * This method is called during provisioning while building the outbound LDAP
+   * attribute set for an entry. Schema-specific implementations should:
+   * - return only attributes that are enabled for export in the schema instance
+   *   configuration (required OR export),
+   * - optionally emit empty arrays (`attr => []`) on modify/rename to request
+   *   attribute removal (deletion semantics depend on the caller).
    *
-   * @param array $configuredAttributes Attributes configured for this target.
-   * @param array $provisioningData Full set of data passed to provision().
-   * @return array Assembled attributes
+   * Stub behavior:
+   * - Returns an empty array (no attributes contributed by this schema).
+   *
+   * @param ProvisioningTarget $provisioningTarget Provisioning target being processed.
+   * @param string $className Provisioned model name (eg: People, Groups).
+   * @param object $data Provisioned entity (eg: Person or Group).
+   * @param string|null $op Provisioning operation: 'add', 'modify', or 'rename' (may be null).
+   * @return array<string,mixed> LDAP attributes contributed by this schema.
    * @throws \Throwable
-   * @since  COmanage Registry v5.3.0
+   * @since COmanage Registry v5.3.0
    */
-  public function assemblePluginAttributes(array $configuredAttributes, array $provisioningData): array
-  {
-    $attributes = [];
-
-    if (empty($provisioningData['CoPerson']['id'])) {
-      return $attributes;
-    }
-
-    $coId = null;
-    if (!empty($provisioningData['CoPerson']['co_id'])) {
-      $coId = (int)$provisioningData['CoPerson']['co_id'];
-    }
-
-    $Types = TableRegistry::getTableLocator()->get('Types');
-
-    // Helper: resolve a Type "value" (like 'office', 'fax') to a type_id for an attribute
-    $typeId = function (string $attribute, string $value) use ($Types, $coId): ?int {
-      if (empty($coId)) {
-        return null;
-      }
-      return $Types->getTypeId(coId: $coId, attribute: $attribute, value: $value);
-    };
-
-    // title and ou are most naturally sourced from PersonRoles, if present
-    if (!empty($provisioningData['PersonRole']) && is_array($provisioningData['PersonRole'])) {
-      foreach ($provisioningData['PersonRole'] as $pr) {
-        if (!empty($configuredAttributes['title']) && !empty($pr['title'])) {
-          $attributes['title'][] = $pr['title'];
-        }
-        if (!empty($configuredAttributes['ou']) && !empty($pr['ou'])) {
-          $attributes['ou'][] = $pr['ou'];
-        }
-      }
-    }
-
-    // telephoneNumber / facsimileTelephoneNumber from TelephoneNumbers
-    if (!empty($provisioningData['TelephoneNumber']) && is_array($provisioningData['TelephoneNumber'])) {
-      $officeTypeId = $typeId('TelephoneNumbers.type', 'office');
-      $faxTypeId    = $typeId('TelephoneNumbers.type', 'fax');
-
-      foreach ($provisioningData['TelephoneNumber'] as $tn) {
-        if (empty($tn['number'])) {
-          continue;
-        }
-
-        // If we can resolve the type_id, only map matching types; otherwise map all numbers (best-effort).
-        $tnTypeId = isset($tn['type_id']) ? (int)$tn['type_id'] : null;
-
-        if (!empty($configuredAttributes['telephoneNumber'])) {
-          if ($officeTypeId === null || $tnTypeId === null || $tnTypeId === $officeTypeId) {
-            $attributes['telephoneNumber'][] = $tn['number'];
-          }
-        }
-
-        if (!empty($configuredAttributes['facsimileTelephoneNumber'])) {
-          if ($faxTypeId !== null && $tnTypeId !== null) {
-            if ($tnTypeId === $faxTypeId) {
-              $attributes['facsimileTelephoneNumber'][] = $tn['number'];
-            }
-          }
-        }
-      }
-    }
-
-    // address grouping from Addresses
-    if (!empty($provisioningData['Address']) && is_array($provisioningData['Address'])) {
-      $officeAddrTypeId = $typeId('Addresses.type', 'office');
-
-      foreach ($provisioningData['Address'] as $addr) {
-        // Filter to office addresses if we can determine type_id
-        $addrTypeId = isset($addr['type_id']) ? (int)$addr['type_id'] : null;
-
-        if ($officeAddrTypeId !== null && $addrTypeId !== null && $addrTypeId !== $officeAddrTypeId) {
-          continue;
-        }
-
-        if (!empty($configuredAttributes['street']) && !empty($addr['street'])) {
-          $attributes['street'][] = $addr['street'];
-        }
-        if (!empty($configuredAttributes['l']) && !empty($addr['locality'])) {
-          $attributes['l'][] = $addr['locality'];
-        }
-        if (!empty($configuredAttributes['st']) && !empty($addr['state'])) {
-          $attributes['st'][] = $addr['state'];
-        }
-        if (!empty($configuredAttributes['postalCode']) && !empty($addr['postal_code'])) {
-          $attributes['postalCode'][] = $addr['postal_code'];
-        }
-      }
-    }
-
-    // Normalize: drop empty arrays
-    foreach ($attributes as $k => $v) {
-      if (is_array($v)) {
-        $v = array_values(array_filter($v, static fn($x) => $x !== null && $x !== ''));
-        if (empty($v)) {
-          unset($attributes[$k]);
-        } else {
-          $attributes[$k] = $v;
-        }
-      }
-    }
-
-    return $attributes;
+  public function assemblePluginAttributes(
+    ProvisioningTarget $provisioningTarget,
+    string $className,
+    object $data,
+    ?string $op = null
+  ): array {
+    return [];
   }
 
   /**

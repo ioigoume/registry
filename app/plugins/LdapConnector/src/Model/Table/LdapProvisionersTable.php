@@ -257,8 +257,8 @@ class LdapProvisionersTable extends Table {
     string             $className,
     object             $data,
     string             $eligibility
-  ): array
-  {
+  ): array {
+    // Result factory: keep this local and consistent.
     $result = static function (
       string  $status,
       string  $comment,
@@ -271,6 +271,7 @@ class LdapProvisionersTable extends Table {
       ];
     };
 
+    // Guard-only checks (no I/O, no LDAP) to short-circuit obvious cases.
     $guard = $this->guardProvisioningPrerequisites(
       provisioningTarget: $provisioningTarget,
       eligibility: $eligibility,
@@ -284,7 +285,16 @@ class LdapProvisionersTable extends Table {
     $eligibilityValue = (string)$guard['eligibilityValue'];
     $serverId = (int)$guard['serverId'];
 
-    // Load config
+    // Guard: only these model names are supported.
+    if ($className !== 'People' && $className !== 'Groups') {
+      return $result(
+        ProvisioningStatusEnum::Unknown,
+        __d('ldap_connector', 'Unsupported provisioning class: {0}', [$className]),
+        null
+      );
+    }
+
+    // Load LDAP server configuration (I/O).
     $CoreLdapServers = TableRegistry::getTableLocator()->get('CoreServer.LdapServers');
 
     $ldapServer = $CoreLdapServers->find()
@@ -300,10 +310,11 @@ class LdapProvisionersTable extends Table {
     }
 
     $peopleBaseDn = (string)($ldapServer->basedn ?? '');
-    $groupBaseDn = (string)($ldapServer->group_basedn ?? '');
+    $groupBaseDn  = (string)($ldapServer->group_basedn ?? '');
 
     $LdapProvisionerDns = TableRegistry::getTableLocator()->get('LdapConnector.LdapProvisionerDns');
 
+    // Dispatch (keep the branching shallow and explicit).
     if ($className === 'People') {
       return $this->provisionPeople(
         provisioningTarget: $provisioningTarget,
@@ -317,23 +328,15 @@ class LdapProvisionersTable extends Table {
       );
     }
 
-    if ($className === 'Groups') {
-      return $this->provisionGroups(
-        provisioningTarget: $provisioningTarget,
-        data: $data,
-        eligibilityValue: $eligibilityValue,
-        serverId: $serverId,
-        CoreLdapServers: $CoreLdapServers,
-        ldapServer: $ldapServer,
-        groupBaseDn: $groupBaseDn,
-        LdapProvisionerDns: $LdapProvisionerDns
-      );
-    }
-
-    return $result(
-      ProvisioningStatusEnum::Unknown,
-      __d('ldap_connector', 'Unsupported provisioning class: {0}', [$className]),
-      null
+    return $this->provisionGroups(
+      provisioningTarget: $provisioningTarget,
+      data: $data,
+      eligibilityValue: $eligibilityValue,
+      serverId: $serverId,
+      CoreLdapServers: $CoreLdapServers,
+      ldapServer: $ldapServer,
+      groupBaseDn: $groupBaseDn,
+      LdapProvisionerDns: $LdapProvisionerDns
     );
   }
 
@@ -364,8 +367,7 @@ class LdapProvisionersTable extends Table {
     object             $ldapServer,
     string             $peopleBaseDn,
     Table              $LdapProvisionerDns
-  ): array
-  {
+  ): array {
     $result = static function (
       string  $status,
       string  $comment,
@@ -380,25 +382,38 @@ class LdapProvisionersTable extends Table {
 
     $personId = isset($data->id) ? (int)$data->id : null;
 
+    // Guard: we need some identifier to look up the DN mapping.
+    if (empty($personId)) {
+      return $result(
+        ProvisioningStatusEnum::Unknown,
+        __d('ldap_connector', 'Missing person identifier for provisioning'),
+        null
+      );
+    }
+
+    // Fetch old DN (may be null if never provisioned).
     $oldDn = $this->fetchProvisionedDn(
       provisioningTarget: $provisioningTarget,
       groupId: null,
       personId: $personId
     );
 
-    // Deleted: remove from LDAP (best effort), do not attempt DN mapping
+    // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted) {
       if (!empty($oldDn)) {
         $cxn = $CoreLdapServers->getLdapConnection($serverId);
 
-        try {
-          $CoreLdapServers->deleteEntry($cxn, $oldDn);
-        } catch (\RuntimeException $e) {
-          // Ignore "already deleted"
-          if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-            throw $e;
-          }
-        }
+        $CoreLdapServers->applyProvisioningPlan(
+          $cxn,
+          oldDn: (string)$oldDn,
+          newDn: null,
+          baseDn: $peopleBaseDn,
+          attributes: [],
+          options: [
+            'delete' => true,
+            'ignoreNoSuchObjectOnDelete' => true,
+          ]
+        );
       }
 
       return $result(
@@ -408,6 +423,7 @@ class LdapProvisionersTable extends Table {
       );
     }
 
+    // Guard: base DN required for all non-delete operations.
     if ($peopleBaseDn === '') {
       return $result(
         ProvisioningStatusEnum::Unknown,
@@ -419,6 +435,7 @@ class LdapProvisionersTable extends Table {
     /** @var \App\Model\Entity\Person $person */
     $person = $data;
 
+    // Obtain/assign new DN (also updates the DN cache table).
     $dnInfo = $LdapProvisionerDns->obtainPersonDn(
       provisioningTarget: $provisioningTarget,
       person: $person,
@@ -428,6 +445,7 @@ class LdapProvisionersTable extends Table {
 
     $newDn = !empty($dnInfo['newdn']) ? (string)$dnInfo['newdn'] : null;
 
+    // Guard: no DN means we cannot provision.
     if (empty($newDn)) {
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -436,52 +454,25 @@ class LdapProvisionersTable extends Table {
       );
     }
 
-    // Determine action: delete handled above, so now add/modify/rename
-    $rename = (!empty($oldDn) && $oldDn !== $newDn);
-
-    $cxn = $CoreLdapServers->getLdapConnection($serverId);
-
-    $existsAtOld = false;
-    $existsAtNew = false;
-
-    if ($rename) {
-      try {
-        $existsAtOld = ($CoreLdapServers->readEntry($cxn, (string)$oldDn) !== null);
-      } catch (\RuntimeException $e) {
-        if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-          throw $e;
-        }
-        $existsAtOld = false;
-      }
+    // Operation hint for schema assembly (do not probe LDAP for existence).
+    if (empty($oldDn)) {
+      $opHint = 'add';
+    } else {
+      $opHint = (strcasecmp((string)$oldDn, $newDn) !== 0) ? 'rename' : 'modify';
     }
 
-    try {
-      $existsAtNew = ($CoreLdapServers->readEntry($cxn, $newDn) !== null);
-    } catch (\RuntimeException $e) {
-      if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-        throw $e;
-      }
-      $existsAtNew = false;
-    }
-
-    $action = 'add';
-    if ($rename && $existsAtOld) {
-      $action = 'rename';
-    } elseif ($existsAtNew) {
-      $action = 'modify';
-    }
-
-    // Assemble attributes by iterating enabled schema instances for this provisioner
+    // Assemble attributes once, based on the operation hint.
     $ldapProvisionerId = (int)($provisioningTarget->ldap_provisioner->id ?? 0);
 
     $attributes = $this->assembleAttributesFromEnabledSchemas(
       provisioningTarget: $provisioningTarget,
-      ldapProvisionerId: $ldapProvisionerId,
-      className: 'People',
-      data: $data
+      ldapProvisionerId:  $ldapProvisionerId,
+      className:          'People',
+      data:               $data,
+      op:                 $opHint
     );
 
-    // If nothing is enabled/exported for any schema instance, do not touch LDAP
+    // Guard: if no schemas contribute anything, do not touch LDAP.
     if (empty($attributes)) {
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -490,48 +481,29 @@ class LdapProvisionersTable extends Table {
       );
     }
 
-    // Execute action
-    if ($action === 'rename') {
-      // Compute newRdn relative to base DN
-      $baseDn = $peopleBaseDn;
-      $newRdn = $newDn;
+    // Execute provisioning via centralized plan (handles add/modify/rename fallbacks).
+    $cxn = $CoreLdapServers->getLdapConnection($serverId);
 
-      if ($baseDn !== '') {
-        $suffix = ',' . $baseDn;
-        if (str_ends_with(strtolower($newRdn), strtolower($suffix))) {
-          $newRdn = substr($newRdn, 0, -1 * strlen($suffix));
-        }
-      }
+    $plan = $CoreLdapServers->applyProvisioningPlan(
+      $cxn,
+      oldDn: (!empty($oldDn) ? (string)$oldDn : null),
+      newDn: $newDn,
+      baseDn: $peopleBaseDn,
+      attributes: $attributes,
+      options: [
+        // We already handled Deleted above; here we just allow rename when DN changed.
+        'allowRename' => true,
+        'applyAttributesAfterRename' => true,
+      ]
+    );
 
-      $CoreLdapServers->renameEntry(
-        $cxn,
-        oldDn: (string)$oldDn,
-        newRdn: $newRdn,
-        newParentDn: null,
-        deleteOldRdn: true
-      );
-
-      // After rename, apply attributes to the entry at the new DN
-      $CoreLdapServers->modReplace($cxn, $newDn, $attributes);
-    } elseif ($action === 'modify') {
-      try {
-        $CoreLdapServers->modReplace($cxn, $newDn, $attributes);
-      } catch (\RuntimeException $e) {
-        // If entry disappeared between read and modify, fall back to add
-        if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-          throw $e;
-        }
-        $action = 'add';
-        $CoreLdapServers->addEntry($cxn, $newDn, $attributes);
-      }
-    } else { // add
-      $CoreLdapServers->addEntry($cxn, $newDn, $attributes);
-    }
+    $action = (string)($plan['action'] ?? 'unknown');
+    $dn     = (string)($plan['dn'] ?? $newDn);
 
     return $result(
       ProvisioningStatusEnum::Provisioned,
-      '[' . $action . '] ' . $newDn,
-      $newDn
+      '[' . $action . '] ' . $dn,
+      $dn
     );
   }
 
@@ -648,25 +620,38 @@ class LdapProvisionersTable extends Table {
 
     $groupId = isset($data->id) ? (int)$data->id : null;
 
+    // Guard: we need some identifier to look up the DN mapping.
+    if (empty($groupId)) {
+      return $result(
+        ProvisioningStatusEnum::Unknown,
+        __d('ldap_connector', 'Missing group identifier for provisioning'),
+        null
+      );
+    }
+
+    // Fetch old DN (may be null if never provisioned).
     $oldDn = $this->fetchProvisionedDn(
       provisioningTarget: $provisioningTarget,
       groupId: $groupId,
       personId: null
     );
 
-    // Deleted: remove from LDAP (best effort), do not attempt DN mapping
+    // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted || $eligibilityValue === 'Deleted') {
       if (!empty($oldDn)) {
         $cxn = $CoreLdapServers->getLdapConnection($serverId);
 
-        try {
-          $CoreLdapServers->deleteEntry($cxn, $oldDn);
-        } catch (\RuntimeException $e) {
-          // Ignore "already deleted"
-          if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-            throw $e;
-          }
-        }
+        $CoreLdapServers->applyProvisioningPlan(
+          $cxn,
+          oldDn: (string)$oldDn,
+          newDn: null,
+          baseDn: $groupBaseDn,
+          attributes: [],
+          options: [
+            'delete' => true,
+            'ignoreNoSuchObjectOnDelete' => true,
+          ]
+        );
       }
 
       return $result(
@@ -676,6 +661,7 @@ class LdapProvisionersTable extends Table {
       );
     }
 
+    // Guard: base DN required for all non-delete operations.
     if ($groupBaseDn === '') {
       return $result(
         ProvisioningStatusEnum::Unknown,
@@ -687,6 +673,7 @@ class LdapProvisionersTable extends Table {
     /** @var \App\Model\Entity\Group $group */
     $group = $data;
 
+    // Obtain/assign new DN (also updates the DN cache table).
     $dnInfo = $LdapProvisionerDns->obtainGroupDn(
       provisioningTarget: $provisioningTarget,
       group: $group,
@@ -696,6 +683,7 @@ class LdapProvisionersTable extends Table {
 
     $newDn = !empty($dnInfo['newdn']) ? (string)$dnInfo['newdn'] : null;
 
+    // Guard: no DN means we cannot provision.
     if (empty($newDn)) {
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -704,64 +692,42 @@ class LdapProvisionersTable extends Table {
       );
     }
 
-    // Determine action: delete handled above, so now add/modify/rename
-    $rename = (!empty($oldDn) && $oldDn !== $newDn);
-
-    $cxn = $CoreLdapServers->getLdapConnection($serverId);
-
-    $existsAtOld = false;
-    $existsAtNew = false;
-
-    if ($rename) {
-      try {
-        $existsAtOld = ($CoreLdapServers->readEntry($cxn, (string)$oldDn) !== null);
-      } catch (\RuntimeException $e) {
-        if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-          throw $e;
-        }
-        $existsAtOld = false;
-      }
+    // Operation hint for schema assembly (do not probe LDAP for existence).
+    if (empty($oldDn)) {
+      $opHint = 'add';
+    } else {
+      $opHint = (strcasecmp((string)$oldDn, $newDn) !== 0) ? 'rename' : 'modify';
     }
 
-    try {
-      $existsAtNew = ($CoreLdapServers->readEntry($cxn, $newDn) !== null);
-    } catch (\RuntimeException $e) {
-      if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-        throw $e;
-      }
-      $existsAtNew = false;
-    }
-
-    $action = 'add';
-    if ($rename && $existsAtOld) {
-      $action = 'rename';
-    } elseif ($existsAtNew) {
-      $action = 'modify';
-    }
-
-    // Assemble attributes by iterating enabled schema instances for this provisioner.
-    // Parity with legacy behavior: if groupOfNames "member" is enabled but empty,
-    // GroupOfNamesSchemasTable throws UnderflowException('member') and we deprovision the group.
+    // Assemble attributes once, based on the operation hint.
+    // Keep legacy parity: GroupOfNamesSchemasTable may throw UnderflowException('member').
     try {
       $ldapProvisionerId = (int)($provisioningTarget->ldap_provisioner->id ?? 0);
 
       $attributes = $this->assembleAttributesFromEnabledSchemas(
         provisioningTarget: $provisioningTarget,
-        ldapProvisionerId: $ldapProvisionerId,
-        className: 'Groups',
-        data: $data
+        ldapProvisionerId:  $ldapProvisionerId,
+        className:          'Groups',
+        data:               $data,
+        op:                 $opHint
       );
     } catch (\UnderflowException $e) {
+      // Legacy parity: groupOfNames requires at least one member -> deprovision the group in LDAP.
       if ($e->getMessage() === 'member') {
         if (!empty($oldDn)) {
-          try {
-            $CoreLdapServers->deleteEntry($cxn, (string)$oldDn);
-          } catch (\RuntimeException $re) {
-            // Ignore "already deleted"
-            if ((int)$re->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-              throw $re;
-            }
-          }
+          $cxn = $CoreLdapServers->getLdapConnection($serverId);
+
+          $CoreLdapServers->applyProvisioningPlan(
+            $cxn,
+            oldDn: (string)$oldDn,
+            newDn: null,
+            baseDn: $groupBaseDn,
+            attributes: [],
+            options: [
+              'delete' => true,
+              'ignoreNoSuchObjectOnDelete' => true,
+            ]
+          );
         }
 
         return $result(
@@ -774,7 +740,7 @@ class LdapProvisionersTable extends Table {
       throw $e;
     }
 
-    // If nothing is enabled/exported for any schema instance, do not touch LDAP
+    // Guard: if no schemas contribute anything, do not touch LDAP.
     if (empty($attributes)) {
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -783,48 +749,28 @@ class LdapProvisionersTable extends Table {
       );
     }
 
-    // Execute action
-    if ($action === 'rename') {
-      // Compute newRdn relative to base DN
-      $baseDn = $groupBaseDn;
-      $newRdn = $newDn;
+    // Execute provisioning via centralized plan (handles add/modify/rename fallbacks).
+    $cxn = $CoreLdapServers->getLdapConnection($serverId);
 
-      if ($baseDn !== '') {
-        $suffix = ',' . $baseDn;
-        if (str_ends_with(strtolower($newRdn), strtolower($suffix))) {
-          $newRdn = substr($newRdn, 0, -1 * strlen($suffix));
-        }
-      }
+    $plan = $CoreLdapServers->applyProvisioningPlan(
+      $cxn,
+      oldDn: (!empty($oldDn) ? (string)$oldDn : null),
+      newDn: $newDn,
+      baseDn: $groupBaseDn,
+      attributes: $attributes,
+      options: [
+        'allowRename' => true,
+        'applyAttributesAfterRename' => true,
+      ]
+    );
 
-      $CoreLdapServers->renameEntry(
-        $cxn,
-        oldDn: (string)$oldDn,
-        newRdn: $newRdn,
-        newParentDn: null,
-        deleteOldRdn: true
-      );
-
-      // After rename, apply attributes to the entry at the new DN
-      $CoreLdapServers->modReplace($cxn, $newDn, $attributes);
-    } elseif ($action === 'modify') {
-      try {
-        $CoreLdapServers->modReplace($cxn, $newDn, $attributes);
-      } catch (\RuntimeException $e) {
-        // If entry disappeared between read and modify, fall back to add
-        if ((int)$e->getCode() !== LdapCommonCodesEnum::LDAP_NO_SUCH_OBJECT) {
-          throw $e;
-        }
-        $action = 'add';
-        $CoreLdapServers->addEntry($cxn, $newDn, $attributes);
-      }
-    } else { // add
-      $CoreLdapServers->addEntry($cxn, $newDn, $attributes);
-    }
+    $action = (string)($plan['action'] ?? 'unknown');
+    $dn     = (string)($plan['dn'] ?? $newDn);
 
     return $result(
       ProvisioningStatusEnum::Provisioned,
-      '[' . $action . '] ' . $newDn,
-      $newDn
+      '[' . $action . '] ' . $dn,
+      $dn
     );
   }
 
@@ -991,9 +937,9 @@ class LdapProvisionersTable extends Table {
     ProvisioningTarget $provisioningTarget,
     int                $ldapProvisionerId,
     string             $className,
-    object             $data
-  ): array
-  {
+    object             $data,
+    ?string            $op = null
+  ): array {
     if ($ldapProvisionerId < 1) {
       return [];
     }
@@ -1027,8 +973,9 @@ class LdapProvisionersTable extends Table {
 
       $schemaAttrs = (array)$SchemaTable->assemblePluginAttributes(
         provisioningTarget: $provisioningTarget,
-        className: $className,
-        data: $data
+        className:          $className,
+        data:               $data,
+        op:                 $op
       );
 
       if (empty($schemaAttrs)) {
@@ -1050,8 +997,7 @@ class LdapProvisionersTable extends Table {
         $existing = $attributes[$attr];
 
         if (is_array($existing) && is_array($value)) {
-          $merged = array_values(array_unique(array_merge($existing, $value)));
-          $attributes[$attr] = $merged;
+          $attributes[$attr] = array_values(array_unique(array_merge($existing, $value)));
         } else {
           $attributes[$attr] = $value;
         }
