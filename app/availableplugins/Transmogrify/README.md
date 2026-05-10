@@ -17,6 +17,11 @@ It is designed to be:
   - Finalize any pending Jobs. Jobs in Queued or  Progress state will be skipped.
   - Restore extended type defaults
   - Run the health checks.
+  - Activate required plugins:
+    ```bash
+    ./bin/cake plugin --action activate --plugin Transmogrify
+    ./bin/cake plugin --action activate --plugin HistoricPetitionViewer
+    ```
 
 ## Command
 Invoke from your app root:
@@ -126,7 +131,10 @@ Hints:
 
 ## Per-table skip prompt
 During migration, some tables may present a prompt allowing you to skip them. When this happens, the command pauses before processing that table and asks whether you want to skip its transmogrification.
-How to answer
+
+**Note:** This interactive prompt is available only during **normal** and **verbose** execution. It is **not available in quiet mode** (`--quiet`), since quiet mode suppresses interactive prompting/output.
+
+How to answer (normal/verbose mode)
 - Type yes, true, on, or 1 to skip the table.
 - Type no, false, off, or 0 to continue.
 - Pressing Enter or typing anything else will continue (default: no).
@@ -248,6 +256,25 @@ For every other character, use the full option:
 ```bash
 bin/cake transmogrify --groups-colon-replacement '@'
 ```
+
+## Warnings and errors
+### Found existing CO Person for Org Identity #, skipping
+In trying to build an internal map of Org Identities to CO People, Transmogrification found an existing CO Person for the specified Org Identity. This most likely indicates the Org Identities was not correctly unpooled prior to running Transmogrification.
+
+### Skipping record #: Could not find value for org_identities co_person_id
+Transmogrification could not map the specified OrgIdentity to a CoPerson (via cm_co_org_identity_links). ie: This is an unlinked OrgIdentity, and will not be migrated.
+
+### Skipping record #: CO ID not provided for Identifier.type
+The Identifier record could not be mapped to a CO, most likely because it is attached to an OrgIdentity that was not linked to a CO Person (and therefore not migrated).
+
+### Skipping record # due to invalid foreign key
+A dependent record was not loaded. For example, an Identifier derived from a Source OrgIdentity was not migrated because the Source OrgIdentity did not migrate due to not being linked to a CO Person. See the provided SQL error for specifics.
+
+### Skipping record #: member not set on GroupMember
+In Registry v4.x, the table cm_co_group_members included flags for both membership and ownership. As of Registry v5, these attributes are stored in separate tables. This warning indicates that a record was found in the source table without a membership flag, and that row is not being copied. (A record indicating ownership but not membership will be correctly processed.)
+
+### Skipping record #: Type not found for #+Identifier.type+epuid+
+The legacy {type} field could not be mapped to a foreign key in the types table, probably because Add/Restore Extended Types was not executed within the CO prior to Transmogrification.
 
 ## Developers
 
