@@ -544,7 +544,7 @@ class LdapProvisionersTable extends Table {
 
     // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted) {
-      // The DN mapping may already have been soft deleted by the delete cascade (CO-3032)
+      // The DN mapping may already have been soft deleted by the delete cascade
       $oldDn = $this->fetchProvisionedDn(
         provisioningTarget: $provisioningTarget,
         groupId: null,
@@ -779,7 +779,7 @@ class LdapProvisionersTable extends Table {
 
     // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted || $eligibilityValue === 'Deleted') {
-      // The DN mapping may already have been soft deleted by the delete cascade (CO-3032)
+      // The DN mapping may already have been soft deleted by the delete cascade
       $oldDn = $this->fetchProvisionedDn(
         provisioningTarget: $provisioningTarget,
         groupId: $groupId,

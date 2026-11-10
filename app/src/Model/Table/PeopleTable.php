@@ -29,6 +29,7 @@ declare(strict_types = 1);
 
 namespace App\Model\Table;
 
+use App\Model\Entity\Job;
 use App\Model\Entity\Person;
 use Cake\Datasource\EntityInterface;
 use Cake\ORM\Query;
@@ -1367,12 +1368,12 @@ class PeopleTable extends Table {
    * Request provisioning. When a soft deleted Person is provisioned, the Groups they were
    * a member of (whose Group Memberships were removed by the delete) are also reprovisioned.
    *
-   * @since  COmanage Registry v5.3.0
-   * @param  int                      $id                   This table's entity ID to provision
-   * @param  string                   $context              Context in which provisioning is being requested
-   * @param  int|null                 $provisioningTargetId If set, the Provisioning Target ID to request provisioning for (otherwise all)
-   * @param  Job|null                 $job                  If called from a Job, the current Job entity
-   * @param  array|null               $passThroughData      Additional data to merge into the marshalled provisioning data
+   * @param int $id This table's entity ID to provision
+   * @param string $context Context in which provisioning is being requested
+   * @param int|null $provisioningTargetId If set, the Provisioning Target ID to request provisioning for (otherwise all)
+   * @param Job|null $job If called from a Job, the current Job entity
+   * @param array|null $passThroughData Additional data to merge into the marshalled provisioning data
+   * @since  COmanage Registry v5.4.0
    */
 
   public function requestProvisioning(

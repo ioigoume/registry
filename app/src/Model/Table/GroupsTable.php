@@ -1500,7 +1500,7 @@ class GroupsTable extends Table {
    * Request provisioning. When a soft deleted Group is provisioned, its former members
    * (whose Group Memberships were removed by the delete cascade) are also reprovisioned.
    *
-   * @since  COmanage Registry v5.3.0
+   * @since  COmanage Registry v5.4.0
    * @param  int                      $id                   This table's entity ID to provision
    * @param  string                   $context              Context in which provisioning is being requested
    * @param  int|null                 $provisioningTargetId If set, the Provisioning Target ID to request provisioning for (otherwise all)
