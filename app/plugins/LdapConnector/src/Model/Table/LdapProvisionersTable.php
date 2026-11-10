@@ -544,22 +544,38 @@ class LdapProvisionersTable extends Table {
 
     // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted) {
-      if (!empty($oldDn)) {
-        $cxn = $CoreLdapServers->getLdapConnection($serverId);
+      // The DN mapping may already have been soft deleted by the delete cascade (CO-3032)
+      $oldDn = $this->fetchProvisionedDn(
+        provisioningTarget: $provisioningTarget,
+        groupId: null,
+        personId: $personId,
+        includeDeleted: true
+      );
 
-        $this->applyProvisioningPlan(
-          $CoreLdapServers,
-          $cxn,
-          oldDn: (string)$oldDn,
-          newDn: null,
-          baseDn: $peopleBaseDn,
-          attributes: [],
-          options: [
-            'delete' => true,
-            'ignoreNoSuchObjectOnDelete' => true,
-          ]
+      if (empty($oldDn)) {
+        $this->llog('debug', "No DN on record for person_id=" . $personId . ", nothing removed from LDAP");
+
+        return $result(
+          ProvisioningStatusEnum::NotProvisioned,
+          __d('ldap_connector', 'No DN on record; nothing removed from LDAP'),
+          null
         );
       }
+
+      $cxn = $CoreLdapServers->getLdapConnection($serverId);
+
+      $this->applyProvisioningPlan(
+        $CoreLdapServers,
+        $cxn,
+        oldDn: (string)$oldDn,
+        newDn: null,
+        baseDn: $peopleBaseDn,
+        attributes: [],
+        options: [
+          'delete' => true,
+          'ignoreNoSuchObjectOnDelete' => true,
+        ]
+      );
 
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -763,22 +779,38 @@ class LdapProvisionersTable extends Table {
 
     // Guard: Deleted -> best-effort delete in LDAP, do not attempt DN assignment.
     if ($eligibilityValue === ProvisioningEligibilityEnum::Deleted || $eligibilityValue === 'Deleted') {
-      if (!empty($oldDn)) {
-        $cxn = $CoreLdapServers->getLdapConnection($serverId);
+      // The DN mapping may already have been soft deleted by the delete cascade (CO-3032)
+      $oldDn = $this->fetchProvisionedDn(
+        provisioningTarget: $provisioningTarget,
+        groupId: $groupId,
+        personId: null,
+        includeDeleted: true
+      );
 
-        $this->applyProvisioningPlan(
-          $CoreLdapServers,
-          $cxn,
-          oldDn: (string)$oldDn,
-          newDn: null,
-          baseDn: $groupBaseDn,
-          attributes: [],
-          options: [
-            'delete' => true,
-            'ignoreNoSuchObjectOnDelete' => true,
-          ]
+      if (empty($oldDn)) {
+        $this->llog('debug', "No DN on record for group_id=" . $groupId . ", nothing removed from LDAP");
+
+        return $result(
+          ProvisioningStatusEnum::NotProvisioned,
+          __d('ldap_connector', 'No DN on record; nothing removed from LDAP'),
+          null
         );
       }
+
+      $cxn = $CoreLdapServers->getLdapConnection($serverId);
+
+      $this->applyProvisioningPlan(
+        $CoreLdapServers,
+        $cxn,
+        oldDn: (string)$oldDn,
+        newDn: null,
+        baseDn: $groupBaseDn,
+        attributes: [],
+        options: [
+          'delete' => true,
+          'ignoreNoSuchObjectOnDelete' => true,
+        ]
+      );
 
       return $result(
         ProvisioningStatusEnum::NotProvisioned,
@@ -1017,6 +1049,8 @@ class LdapProvisionersTable extends Table {
    * @param ProvisioningTarget $provisioningTarget Provisioning target (contains ldap_provisioner).
    * @param int|null $groupId Group ID (if checking group provisioning status).
    * @param int|null $personId Person ID (if checking person provisioning status).
+   * @param bool $includeDeleted If true, also consider (current, non-archive) mappings marked deleted,
+   *                             eg because the delete cascade already ran before deprovisioning.
    * @return string|null DN if on file, else null.
    * @throws \Throwable
    * @since COmanage Registry v5.3.0
@@ -1024,7 +1058,8 @@ class LdapProvisionersTable extends Table {
   protected function fetchProvisionedDn(
     ProvisioningTarget $provisioningTarget,
     ?int $groupId,
-    ?int $personId
+    ?int $personId,
+    bool $includeDeleted = false
   ): ?string {
     if (empty($personId) && empty($groupId)) {
       return null;
@@ -1048,11 +1083,23 @@ class LdapProvisionersTable extends Table {
       $where['LdapProvisionerDns.group_id'] = (int)$groupId;
     }
 
-    $dnRecord = $LdapProvisionerDns->find()
-      ->select(['dn'])
-      ->where($where)
-      ->enableHydration(false)
-      ->first();
+    if ($includeDeleted) {
+      // Bypass Changelog filtering, but restrict to current (non-archive) rows.
+      $where[] = 'LdapProvisionerDns.ldap_provisioner_dn_id IS NULL';
+
+      $dnRecord = $LdapProvisionerDns->find('all', archived: true)
+        ->select(['dn'])
+        ->where($where)
+        ->orderBy(['LdapProvisionerDns.id' => 'DESC'])
+        ->enableHydration(false)
+        ->first();
+    } else {
+      $dnRecord = $LdapProvisionerDns->find()
+        ->select(['dn'])
+        ->where($where)
+        ->enableHydration(false)
+        ->first();
+    }
 
     return !empty($dnRecord['dn']) ? (string)$dnRecord['dn'] : null;
   }
