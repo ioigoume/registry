@@ -56,11 +56,17 @@ class PeopleTable extends Table {
   use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
-  use \App\Lib\Traits\ProvisionableTrait;
+  use \App\Lib\Traits\ProvisionableTrait {
+    requestProvisioning as traitRequestProvisioning;
+  }
   use \App\Lib\Traits\QueryModificationTrait;
   use \App\Lib\Traits\SearchFilterTrait;
   use \App\Lib\Traits\TableMetaTrait;
   use \App\Lib\Traits\ValidationTrait;
+
+  // Group IDs of the memberships of soft deleted People, keyed on Person ID, captured
+  // before the Group Memberships are removed
+  protected array $deletedPersonGroupIds = [];
 
   /**
    * Perform Cake Model initialization.
@@ -373,6 +379,17 @@ class PeopleTable extends Table {
       if(isset($options['useHardDelete']) && $options['useHardDelete']) {
         $this->prepareHardDelete($entity);
       } else {
+        // The Group Memberships will be removed (by prepareSoftDelete and the Changelog
+        // cascade) without requesting provisioning for the Groups. Note which Groups so
+        // requestProvisioning() can reprovision them once the Person is deleted.
+        $this->deletedPersonGroupIds[$entity->id] = $this->GroupMembers->find()
+                                                                ->select(['group_id'])
+                                                                ->distinct(['group_id'])
+                                                                ->where(['person_id' => $entity->id])
+                                                                ->all()
+                                                                ->extract('group_id')
+                                                                ->toList();
+
         $this->prepareSoftDelete($entity);
       }
     }
@@ -1342,6 +1359,50 @@ class PeopleTable extends Table {
           $this->GroupMembers->syncAutomaticMembership(GroupTypeEnum::AllMembers, $role->cou_id, $entity->id, false, false);
           $this->GroupMembers->syncAutomaticMembership(GroupTypeEnum::ActiveMembers, $role->cou_id, $entity->id, false, false);
         }
+      }
+    }
+  }
+
+  /**
+   * Request provisioning. When a soft deleted Person is provisioned, the Groups they were
+   * a member of (whose Group Memberships were removed by the delete) are also reprovisioned.
+   *
+   * @since  COmanage Registry v5.3.0
+   * @param  int                      $id                   This table's entity ID to provision
+   * @param  string                   $context              Context in which provisioning is being requested
+   * @param  int|null                 $provisioningTargetId If set, the Provisioning Target ID to request provisioning for (otherwise all)
+   * @param  Job|null                 $job                  If called from a Job, the current Job entity
+   * @param  array|null               $passThroughData      Additional data to merge into the marshalled provisioning data
+   */
+
+  public function requestProvisioning(
+    int     $id,
+    string  $context,
+    ?int    $provisioningTargetId=null,
+    ?\App\Model\Entity\Job $job=null,
+    ?array  $passThroughData=null
+  ): void {
+    $this->traitRequestProvisioning(
+      id: $id,
+      context: $context,
+      provisioningTargetId: $provisioningTargetId,
+      job: $job,
+      passThroughData: $passThroughData
+    );
+
+    if(!empty($this->deletedPersonGroupIds[$id])) {
+      $groupIds = $this->deletedPersonGroupIds[$id];
+      unset($this->deletedPersonGroupIds[$id]);
+
+      foreach($groupIds as $groupId) {
+        $this->llog('rule', "Requesting provisioning for Group $groupId following deletion of Person $id");
+
+        $this->GroupMembers->Groups->requestProvisioning(
+          id: (int)$groupId,
+          context: $context,
+          provisioningTargetId: $provisioningTargetId,
+          job: $job
+        );
       }
     }
   }

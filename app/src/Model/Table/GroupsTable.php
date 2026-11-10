@@ -56,7 +56,9 @@ class GroupsTable extends Table {
   use \App\Lib\Traits\LabeledLogTrait;
   use \App\Lib\Traits\PermissionsTrait;
   use \App\Lib\Traits\PrimaryLinkTrait;
-  use \App\Lib\Traits\ProvisionableTrait;
+  use \App\Lib\Traits\ProvisionableTrait {
+    requestProvisioning as traitRequestProvisioning;
+  }
   use \App\Lib\Traits\QueryModificationTrait;
   use \App\Lib\Traits\SearchFilterTrait;
   use \App\Lib\Traits\TableMetaTrait;
@@ -64,6 +66,10 @@ class GroupsTable extends Table {
     potentialParents as traitPotentialParents;
   }
   use \App\Lib\Traits\ValidationTrait;
+
+  // Person IDs of the members of soft deleted Groups, keyed on Group ID, captured
+  // before the Changelog cascade removes the Group Memberships
+  protected array $deletedGroupMemberPersonIds = [];
 
   /**
    * Perform Cake Model initialization.
@@ -502,6 +508,19 @@ class GroupsTable extends Table {
 
       // We leave the foreign key in place on $entity in case someone decides
       // to look at the archived data.
+    }
+
+    if(empty($options['useHardDelete'])) {
+      // The Group Memberships will be removed by the Changelog cascade, which does not
+      // request provisioning for the members. Note who they are so requestProvisioning()
+      // can reprovision them once the Group is deleted.
+      $this->deletedGroupMemberPersonIds[$entity->id] = $this->GroupMembers->find()
+                                                                ->select(['person_id'])
+                                                                ->distinct(['person_id'])
+                                                                ->where(['group_id' => $entity->id])
+                                                                ->all()
+                                                                ->extract('person_id')
+                                                                ->toList();
     }
 
     $event->setResult(true);
@@ -1475,6 +1494,50 @@ class GroupsTable extends Table {
     }
     
     return true;
+  }
+
+  /**
+   * Request provisioning. When a soft deleted Group is provisioned, its former members
+   * (whose Group Memberships were removed by the delete cascade) are also reprovisioned.
+   *
+   * @since  COmanage Registry v5.3.0
+   * @param  int                      $id                   This table's entity ID to provision
+   * @param  string                   $context              Context in which provisioning is being requested
+   * @param  int|null                 $provisioningTargetId If set, the Provisioning Target ID to request provisioning for (otherwise all)
+   * @param  Job|null                 $job                  If called from a Job, the current Job entity
+   * @param  array|null               $passThroughData      Additional data to merge into the marshalled provisioning data
+   */
+
+  public function requestProvisioning(
+    int     $id,
+    string  $context,
+    ?int    $provisioningTargetId=null,
+    ?Job    $job=null,
+    ?array  $passThroughData=null
+  ): void {
+    $this->traitRequestProvisioning(
+      id: $id,
+      context: $context,
+      provisioningTargetId: $provisioningTargetId,
+      job: $job,
+      passThroughData: $passThroughData
+    );
+
+    if(!empty($this->deletedGroupMemberPersonIds[$id])) {
+      $personIds = $this->deletedGroupMemberPersonIds[$id];
+      unset($this->deletedGroupMemberPersonIds[$id]);
+
+      foreach($personIds as $personId) {
+        $this->llog('rule', "Requesting provisioning for Person $personId following deletion of Group $id");
+
+        $this->GroupMembers->People->requestProvisioning(
+          id: (int)$personId,
+          context: $context,
+          provisioningTargetId: $provisioningTargetId,
+          job: $job
+        );
+      }
+    }
   }
 
   /**
